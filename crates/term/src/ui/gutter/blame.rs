@@ -4,6 +4,8 @@
 //! Each row reads `␠author␠␠␠␠age␠▎`: names in the line-number color, the age
 //! and bar in the commit's color. Only the first row of a commit's run shows
 //! text, and a run whose text matches the run above shows only its bar.
+//! Which rows show text depends only on the file and the scroll position, so
+//! moving the cursor never changes the column's shape.
 
 use editor_config::GutterType;
 use editor_core::unicode::width::UnicodeWidthChar as _;
@@ -59,12 +61,12 @@ pub(super) fn blame<'doc>(doc: PresentedDocument<'doc>, view: &View, theme: &The
             previous = Some(blame);
         }
         if starts_run {
-            let current = cursor_commit.is_some_and(|commit| std::ptr::eq(commit, blame));
             let annotation = (
                 blame.parse_format(&left_format),
                 blame.parse_format(&right_format),
             );
-            if current || shown.as_ref() != Some(&annotation) {
+            if shown.as_ref() != Some(&annotation) {
+                let current = cursor_commit.is_some_and(|commit| std::ptr::eq(commit, blame));
                 let split = annotated(out, &annotation.0, &annotation.1, width);
                 shown = Some(annotation);
                 return Some(RowStyle {

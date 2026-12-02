@@ -526,7 +526,7 @@ the author on the left and the commit's age on the right, such as `3d`, `2w` or
 `4mo`. Only the first line of a run from one commit has an annotation, and a
 run whose annotation matches the one above it shows none. A colored bar beside
 the line numbers marks every line, so commit boundaries stay visible as you
-scroll. The cursor's commit is highlighted wherever it appears in the file.
+scroll. Annotations for the cursor's commit are highlighted.
 
 The bar and age are colored by how new the commit is compared with the rest of
 the file. The file's newest commit uses the `ui.gutter.blame.new` theme color
