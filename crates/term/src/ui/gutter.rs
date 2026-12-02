@@ -17,6 +17,25 @@ use view::{
 mod blame;
 
 type GutterFn<'doc> = Box<dyn FnMut(usize, bool, bool, &mut String) -> Option<Style> + 'doc>;
+type RowFn<'doc> = Box<dyn FnMut(usize, bool, bool, &mut String) -> Option<RowStyle> + 'doc>;
+
+/// How to draw one gutter row's text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct RowStyle {
+    pub style: Style,
+    /// A second style for the text from this byte offset on.
+    pub accent: Option<(usize, Style)>,
+}
+
+impl From<Style> for RowStyle {
+    fn from(style: Style) -> Self {
+        Self {
+            style,
+            accent: None,
+        }
+    }
+}
+
 pub(super) fn style<'doc>(
     gutter: GutterType,
     editor: &'doc Editor,
@@ -24,15 +43,18 @@ pub(super) fn style<'doc>(
     view: &View,
     theme: &Theme,
     is_focused: bool,
-) -> GutterFn<'doc> {
-    match gutter {
+) -> RowFn<'doc> {
+    let mut plain = match gutter {
         GutterType::Diagnostics => diagnostics_or_breakpoints(editor, doc, view, theme, is_focused),
         GutterType::LineNumbers => line_numbers(editor, doc, view, theme, is_focused),
         GutterType::Spacer => padding(editor, doc, view, theme, is_focused),
         GutterType::Diff => diff(editor, doc, view, theme, is_focused),
         GutterType::CodeActionHint => code_action_hint(editor, doc, view, theme, is_focused),
-        GutterType::Blame => blame::blame(editor, doc, view, theme, is_focused),
-    }
+        GutterType::Blame => return blame::blame(doc, view, theme),
+    };
+    Box::new(move |line, selected, first_visual_line, out| {
+        plain(line, selected, first_visual_line, out).map(RowStyle::from)
+    })
 }
 
 fn diagnostic<'doc>(

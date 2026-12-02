@@ -48,19 +48,33 @@ pub(super) fn format_compact_age(timestamp: i64, now: i64) -> String {
     format!("{}{unit}", seconds / duration)
 }
 
-/// Days after which a commit is fully faded in recency coloring.
-const FADED_DAYS: f64 = 2.0 * 365.0;
-
-/// How recent a commit is, from 1.0 now to 0.0 after two years. A log scale
-/// keeps days, weeks and months distinct instead of crowding them near 1.0.
-pub(super) fn recency(timestamp: i64, now: i64) -> f32 {
-    let days = ((i128::from(now) - i128::from(timestamp)).max(0) as f64) / 86_400.0;
-    (1.0 - (1.0 + days).ln() / (1.0 + FADED_DAYS).ln()).clamp(0.0, 1.0) as f32
+/// Place each commit on its file's own age scale: 1.0 for the file's newest
+/// commit and 0.0 for its oldest. A log scale over days keeps commits from the
+/// same day close together while days, weeks and months stay apart, even when
+/// one ancient commit stretches the range. Undated commits count as oldest.
+pub(super) fn file_heat(timestamps: &[Option<i64>]) -> Vec<f32> {
+    let dated = || timestamps.iter().flatten().copied();
+    let (Some(newest), Some(oldest)) = (dated().max(), dated().min()) else {
+        return vec![0.0; timestamps.len()];
+    };
+    let distance = |seconds: i64| {
+        let days = (i128::from(newest) - i128::from(seconds)) as f64 / 86_400.0;
+        (1.0 + days).ln()
+    };
+    let span = distance(oldest);
+    timestamps
+        .iter()
+        .map(|timestamp| match *timestamp {
+            None => 0.0,
+            Some(_) if span == 0.0 => 1.0,
+            Some(seconds) => (1.0 - distance(seconds) / span).clamp(0.0, 1.0) as f32,
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{format_compact_age, format_relative_time, recency};
+    use super::{file_heat, format_compact_age, format_relative_time};
 
     #[test]
     fn compact_ages_use_the_largest_whole_unit() {
@@ -86,20 +100,35 @@ mod tests {
     }
 
     #[test]
-    fn recency_fades_on_a_log_scale_over_two_years() {
+    fn heat_spans_each_file_from_its_oldest_to_its_newest_commit() {
         const DAY: i64 = 86_400;
-        let at = |days: i64| recency(0, days * DAY);
-        assert_eq!(at(0), 1.0);
-        assert_eq!(recency(DAY, 0), 1.0, "future commits are as recent as now");
-        let samples = [at(1), at(7), at(30), at(365)];
+        // Commits from 3 days to 8 weeks old, as in a young project.
+        let now = 100 * DAY;
+        let heat = file_heat(&[3, 4, 10, 21, 56].map(|days| Some(now - days * DAY)));
+        assert_eq!(heat[0], 1.0);
+        assert_eq!(heat[4], 0.0);
+        assert!(heat.windows(2).all(|pair| pair[0] > pair[1]), "{heat:?}");
         assert!(
-            samples.windows(2).all(|pair| pair[0] > pair[1]),
-            "{samples:?}"
+            heat[1] > 0.75 && heat[2] < 0.6 && heat[3] < 0.35,
+            "{heat:?}"
         );
-        assert!(at(7) > 0.5 && at(30) > 0.4 && at(365) < 0.2, "{samples:?}");
-        assert_eq!(at(730), 0.0);
-        assert_eq!(at(10_000), 0.0);
-        assert_eq!(recency(i64::MIN, i64::MAX), 0.0);
+
+        // Shifting every commit by the same amount keeps the colors.
+        let older = file_heat(&[3, 4, 10, 21, 56].map(|days| Some(now - (days + 900) * DAY)));
+        assert_eq!(heat, older);
+
+        // Same-day commits stay close even beside a much older commit.
+        let burst = file_heat(&[Some(now), Some(now - 3600), Some(now - 2000 * DAY)]);
+        assert!(burst[0] - burst[1] < 0.01, "{burst:?}");
+    }
+
+    #[test]
+    fn heat_handles_single_undated_and_extreme_commits() {
+        assert_eq!(file_heat(&[Some(5), Some(5)]), [1.0, 1.0]);
+        assert_eq!(file_heat(&[Some(5), None]), [1.0, 0.0]);
+        assert_eq!(file_heat(&[None, None]), [0.0, 0.0]);
+        assert!(file_heat(&[]).is_empty());
+        assert_eq!(file_heat(&[Some(i64::MAX), Some(i64::MIN)]), [1.0, 0.0]);
     }
 
     #[test]

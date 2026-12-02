@@ -52,6 +52,24 @@ mod git {
     }
 
     #[test]
+    fn heat_runs_from_the_files_oldest_commit_to_its_newest() {
+        let repo = empty_git_repo();
+        let file = repo.path().join("file.txt");
+        std::fs::write(&file, "old\n").unwrap();
+        create_commit_with_message(repo.path(), true, "old");
+        std::fs::write(&file, "old\nnew\n").unwrap();
+        exec_git_cmd(&["add", "-A"], repo.path());
+        // The helper pins author dates; an explicit date overrides it.
+        exec_git_cmd(
+            &["commit", "--date", "2000-03-01 00:00:00 +0000", "-m", "new"],
+            repo.path(),
+        );
+        let blame = FileBlame::try_new(file, true).unwrap();
+        assert_eq!(blame.blame_for_line(0).unwrap().heat(), 0.0);
+        assert_eq!(blame.blame_for_line(1).unwrap().heat(), 1.0);
+    }
+
+    #[test]
     fn conventional_ignore_revs_file_is_used_without_configuration() {
         let (repo, file, initial, ignored) = ignored_history();
         std::fs::write(repo.path().join(".git-blame-ignore-revs"), ignored).unwrap();
@@ -367,9 +385,8 @@ mod formatting {
     }
 
     #[test]
-    fn compact_age_and_recency_follow_the_commit_time() {
+    fn compact_age_follows_the_commit_time() {
         assert_eq!(bob().parse_format("{age} {author}"), "Bob TheBuilder");
-        assert_eq!(bob().recency(), 0.0, "undated commits count as old");
         let three_days_ago = LineBlame {
             timestamp: Some(super::super::time::now() - 3 * 86_400 - 60),
             ..bob()
@@ -378,8 +395,6 @@ mod formatting {
             three_days_ago.parse_format("{age} {author}"),
             "3d Bob TheBuilder"
         );
-        let recency = three_days_ago.recency();
-        assert!(0.7 < recency && recency < 0.9, "{recency}");
     }
 
     #[test]
@@ -407,6 +422,7 @@ mod formatting {
             commit_title: Some("feat!: extend house".to_owned()),
             commit_body: Some("BREAKING CHANGE: Removed door".to_owned()),
             timestamp: None,
+            heat: 0.0,
         }
     }
 

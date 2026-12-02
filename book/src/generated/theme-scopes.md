@@ -191,8 +191,8 @@
 | `ui.diagnostic.inline.info` | Inline info diagnostic text. |
 | `ui.diagnostic.inline.warning` | Inline warning diagnostic text. |
 | `ui.gutter` | Gutter |
-| `ui.gutter.blame.new` | Blame gutter text for the newest commits; defaults to the `diff.plus` foreground. RGB colors blend toward `ui.gutter.blame.old` as commits age. |
-| `ui.gutter.blame.old` | Blame gutter text for commits two years old or more; defaults to the `ui.linenr` foreground. |
+| `ui.gutter.blame.new` | Blame gutter bar and age for a file's newest commit; defaults to the `diff.plus` foreground. RGB colors blend toward `ui.gutter.blame.old` for older commits. |
+| `ui.gutter.blame.old` | Blame gutter bar and age for a file's oldest commit; defaults to the `ui.linenr` foreground. |
 | `ui.gutter.selected` | Gutter for the line the cursor is on |
 | `ui.help` | Description box for commands |
 | `ui.highlight` | Highlighted lines in the picker preview |
