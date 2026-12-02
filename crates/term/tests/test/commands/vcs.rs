@@ -524,6 +524,11 @@ async fn blame_gutter_marks_commit_runs_by_age_and_toggles_in_place() -> anyhow:
         cursor_name, other_name,
         "the cursor's commit is highlighted"
     );
+    // Moving onto a run whose text repeats the one above keeps it hidden.
+    press_keys(&mut app, "jj").await?;
+    assert_eq!(blame_cells(&app, 2).0, bar_only);
+    assert_eq!(blame_cells(&app, 0).0, first);
+    press_keys(&mut app, "gg").await?;
 
     // An unsaved line has no commit, and the run after it names its commit again.
     press_keys(&mut app, "ggOadded<esc>").await?;
