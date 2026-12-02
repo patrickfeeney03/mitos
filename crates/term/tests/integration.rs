@@ -38,6 +38,8 @@ mod test {
     mod debugger_terminal;
     mod debugger_variables;
     mod diagnostics;
+    #[cfg(feature = "git")]
+    mod diff_language;
     mod document_features;
     mod document_symbols;
     mod editing_hooks;

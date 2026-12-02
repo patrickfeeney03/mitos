@@ -134,6 +134,14 @@ in the comparison. Removed lines jump to their deletion location in that file.
 If the file differs from the version being reviewed, use `:vcs-diff-open-file`
 without a line jump.
 
+Hover (`Space k`) and goto commands such as `g d` and `g r` also work in
+reviews. Mitos finds the same line in the current file, including unsaved edits,
+and asks that file's language server. If the file isn't open, Mitos opens it in
+the background; if its language server is still starting, try again in a moment.
+Removed lines, and lines that have changed since the reviewed version, aren't in
+the current file, so they can't be looked up. Selecting references (`Space h`)
+isn't available in reviews.
+
 Current-file reviews update automatically as you edit, stage changes, or change
 files outside Mitos. Updates apply to every view of each affected review. Buffer
 comparisons use the file on disk if you close its source buffer, and follow the
@@ -433,6 +441,9 @@ historical diff, `Enter` on a removed line opens the original version; on an add
 or unchanged line it opens the updated version. When comparing with unsaved
 edits, it opens the text shown when you started the review. Use `:vcs-diff-open-file`
 to open the current file instead.
+
+Hover and goto commands work in historical diffs and versions on lines that are
+still in the current file, as in [review buffers](#review-buffers).
 
 Refreshing a historical comparison keeps the same revisions and any buffer text
 from when you opened it. Start a new comparison to include newer edits.

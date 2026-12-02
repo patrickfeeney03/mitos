@@ -83,6 +83,13 @@ impl Document {
         self.language_servers().any(|l| l.id() == id)
     }
 
+    /// Attached servers that have not finished opening this document yet.
+    pub(crate) fn has_starting_language_servers(&self) -> bool {
+        self.language_servers
+            .values()
+            .any(|attachment| !attachment.opened)
+    }
+
     pub(crate) fn attach_language_servers(
         &mut self,
         servers: HashMap<LanguageServerName, Arc<Client>>,

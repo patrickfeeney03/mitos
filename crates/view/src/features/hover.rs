@@ -7,7 +7,7 @@ use futures_util::{stream::FuturesUnordered, FutureExt, StreamExt};
 use language_config::LanguageServerFeature;
 use lsp_client::lsp;
 
-use super::request::SelectionRequest;
+use super::{change_review::language_request_target, request::SelectionRequest};
 use crate::{
     callbacks::EditorCallbackSender,
     editor::Action,
@@ -43,8 +43,15 @@ pub enum HoverDisplay {
 /// position in the jump list. The buffer remains available until explicitly closed.
 pub fn open_buffer(editor: &mut Editor, text: String) -> DocumentId {
     let source = crate::current_ref!(editor).1;
+    // Diff and old-version buffers name the file their docs came from.
     let name = source
         .path()
+        .or_else(|| source.review().map(|review| review.path()))
+        .or_else(|| {
+            source
+                .historical()
+                .map(|historical| historical.path.as_path())
+        })
         .and_then(|path| path.file_name())
         .map_or_else(|| source.display_name(), |name| name.to_string_lossy());
     let doc = Document::from(
@@ -103,12 +110,21 @@ pub fn request_with(editor: &mut Editor, display: HoverDisplay) {
         editor.set_error(|| "No configured language server supports hover");
         return;
     }
-    let (view, doc) = crate::current!(editor);
-    let cancel = doc
-        .view_state_mut(view.id)
+    let at = match language_request_target(editor) {
+        Ok(at) => at,
+        Err(error) => {
+            editor.set_error(|| error.to_string());
+            return;
+        }
+    };
+    let cancel = editor
+        .document_mut(at.doc)
+        .unwrap()
+        .view_state_mut(at.view)
         .hover
         .get_or_insert_default()
         .restart();
+    let doc = editor.document(at.source).unwrap();
     let mut servers = Vec::new();
     let mut futures: FuturesUnordered<_> = doc
         .language_servers_with_feature(LanguageServerFeature::Hover)
@@ -118,17 +134,14 @@ pub fn request_with(editor: &mut Editor, display: HoverDisplay) {
             let future = server
                 .text_document_hover(
                     doc.identifier(),
-                    doc.position(view.id, server.offset_encoding()),
+                    lsp_client::util::pos_to_lsp_pos(doc.text(), at.pos, server.offset_encoding()),
                     None,
                 )
                 .unwrap();
             async move { (name, future.await) }.boxed()
         })
         .collect();
-    let cursor = doc
-        .selection(view.id)
-        .primary()
-        .cursor(doc.text().slice(..));
+    let cursor = at.pos;
     let mut hovers = Vec::new();
     for link in doc
         .document_links()
@@ -171,13 +184,16 @@ pub fn request_with(editor: &mut Editor, display: HoverDisplay) {
         }
     }
     if futures.is_empty() && hovers.is_empty() {
-        editor.set_error(|| "No configured language server supports hover");
+        match at.starting_message(editor) {
+            Some(message) => editor.set_status(message),
+            None => editor.set_error(|| "No configured language server supports hover"),
+        }
         return;
     }
-    let target = (doc.id(), view.id);
+    let target = (at.doc, at.view);
     let request = Request {
         owner: Arc::downgrade(&shared),
-        target: SelectionRequest::new(doc, view.id, cancel, servers),
+        target: at.selection_request(editor, cancel, servers),
         display,
     };
     editor.handlers.hover.target = Some(target);

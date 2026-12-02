@@ -13,7 +13,7 @@ use futures_util::{
 use language_config::LanguageServerFeature;
 use lsp_client::{lsp, Client, OffsetEncoding};
 
-use super::request::SelectionRequest;
+use super::{change_review::language_request_target, request::SelectionRequest};
 use crate::{
     callbacks::EditorCallbackSender,
     document::Mode,
@@ -85,10 +85,10 @@ impl NavigationKind {
         self,
         server: &Client,
         doc: &crate::Document,
-        view: ViewId,
+        pos: usize,
         include_declaration: bool,
     ) -> Option<BoxFuture<'static, lsp_client::Result<Response>>> {
-        let position = doc.position(view, server.offset_encoding());
+        let position = lsp_client::util::pos_to_lsp_pos(doc.text(), pos, server.offset_encoding());
         let identifier = doc.identifier();
         match self {
             Self::Declaration => server
@@ -211,7 +211,19 @@ pub fn request(editor: &mut Editor, kind: NavigationKind) {
     }
     let include_declaration = editor.config().lsp.references.include_declaration;
     let mode = editor.mode();
-    let (view, doc) = crate::current!(editor);
+    let at = match language_request_target(editor) {
+        // Highlights select ranges in the answering file, which a diff can't show.
+        Ok(at) if at.is_forwarded() && kind == NavigationKind::SelectReferences => {
+            editor.set_error(|| "Selecting references isn't available in diffs or old versions");
+            return;
+        }
+        Ok(at) => at,
+        Err(error) => {
+            editor.set_error(|| error.to_string());
+            return;
+        }
+    };
+    let doc = editor.document(at.source).unwrap();
     let mut servers = Vec::new();
     let limit = if kind == NavigationKind::SelectReferences {
         1
@@ -224,23 +236,28 @@ pub fn request(editor: &mut Editor, kind: NavigationKind) {
         .take(limit)
         .filter_map(|server| {
             let encoding = server.offset_encoding();
-            let future = kind.request(server, doc, view.id, include_declaration)?;
+            let future = kind.request(server, doc, at.pos, include_declaration)?;
             Some(async move { (encoding, future.await) })
         })
         .collect();
     if futures.is_empty() {
-        no_provider(editor, kind);
+        match at.starting_message(editor) {
+            Some(message) => editor.set_status(message),
+            None => no_provider(editor, kind),
+        }
         return;
     }
-    let cancel = doc
-        .view_state_mut(view.id)
+    let cancel = editor
+        .document_mut(at.doc)
+        .unwrap()
+        .view_state_mut(at.view)
         .navigation
         .get_or_insert_default()
         .restart();
-    let target = (doc.id(), view.id);
+    let target = (at.doc, at.view);
     let request = Request {
         owner: Arc::downgrade(&shared),
-        target: SelectionRequest::new(doc, view.id, cancel, servers),
+        target: at.selection_request(editor, cancel, servers),
         kind,
         mode,
     };

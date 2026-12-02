@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- Hover (`Space k`) and goto commands such as `g d` now work in diff reviews and historical versions. They ask the current file's language server about the same line; removed lines and lines changed since then can't be looked up. See [review buffers](https://mitos.computer/docs/version-control.html#review-buffers).
 - Remove the `Space i` and `Space B` Git aliases. Use `Space g i` to inspect the current change and `Space g t` to toggle inline blame.
 
 - Folding shortcuts now sit directly under `z` and sticky `Z`: `zc` closes, `zo` opens, `za` toggles, `zf` folds selections, `zC` closes all, `zO` opens all, and `zA` toggles all. Opening selection folds preserves their boundaries so they can be closed again. Vertical centering remains on `zz`; `zc` now closes a fold.

@@ -87,6 +87,33 @@ impl LineDiff {
     }
 }
 
+/// Find where an unchanged line of `from` appears in `to`. Lines inside a
+/// changed region have no counterpart, and neither do texts too large to compare.
+pub fn map_unchanged_line(from: &Rope, to: &Rope, line: usize) -> Option<usize> {
+    if line >= from.len_lines(stdx::rope::LINE_TYPE) {
+        return None;
+    }
+    if from == to {
+        return Some(line);
+    }
+    let diff = LineDiff::new(from.clone(), to.clone());
+    let target = u32::try_from(line).ok()?;
+    let mut hunks = diff.hunks().peekable();
+    // Different texts always differ by at least one line; no hunks means oversized.
+    hunks.peek()?;
+    let mut mapped = line;
+    for hunk in hunks {
+        if target < hunk.before.start {
+            break;
+        }
+        if target < hunk.before.end {
+            return None;
+        }
+        mapped = line - hunk.before.end as usize + hunk.after.end as usize;
+    }
+    (mapped < to.len_lines(stdx::rope::LINE_TYPE)).then_some(mapped)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,6 +163,28 @@ mod tests {
         let hunk = diff.hunks().next().unwrap();
         assert_eq!(hunk.before, 0..1);
         assert_eq!(hunk.after, 0..1);
+    }
+
+    #[test]
+    fn unchanged_lines_map_across_edits_and_changed_lines_do_not() {
+        let from = Rope::from("keep\nold\nmiddle\ndropped\nend");
+        let to = Rope::from("inserted\nkeep\nnew\nmiddle\nend");
+        let mapped: Vec<_> = (0..6)
+            .map(|line| map_unchanged_line(&from, &to, line))
+            .collect();
+        assert_eq!(mapped, [Some(1), None, Some(3), None, Some(4), None]);
+        assert_eq!(map_unchanged_line(&from, &from, 2), Some(2));
+        assert_eq!(map_unchanged_line(&from, &from, 5), None);
+        let empty = Rope::from("");
+        assert_eq!(map_unchanged_line(&empty, &to, 0), None);
+    }
+
+    #[test]
+    fn oversized_texts_map_only_when_identical() {
+        let large = Rope::from("\n".repeat(MAX_DIFF_LINES));
+        let edited = Rope::from(format!("edit{}", "\n".repeat(MAX_DIFF_LINES)));
+        assert_eq!(map_unchanged_line(&large, &edited, 1), None);
+        assert_eq!(map_unchanged_line(&large, &large.clone(), 1), Some(1));
     }
 
     #[test]

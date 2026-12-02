@@ -13,8 +13,10 @@ use crate::{DocumentId, Editor};
 pub use text_diff::{Review, ReviewLine, ReviewLineKind};
 
 mod document;
+mod language;
 mod live;
 mod source;
+pub(crate) use language::language_request_target;
 pub(crate) use live::{
     handle_file_events, has_live_reviews, invalidate, poll, Handler, ReviewTrigger,
 };

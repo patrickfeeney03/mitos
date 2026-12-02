@@ -93,6 +93,8 @@ impl ViewRequest {
 pub(crate) struct SelectionRequest {
     target: ViewRequest,
     selection: Selection,
+    /// The document whose servers answer for a derived view, such as a diff.
+    source: Option<DocumentRequest>,
 }
 
 impl SelectionRequest {
@@ -105,6 +107,23 @@ impl SelectionRequest {
         Self {
             target: ViewRequest::new(doc, view, cancel, servers),
             selection: doc.selection(view).clone(),
+            source: None,
+        }
+    }
+
+    /// A selection in `doc` answered by `source`'s servers. Both snapshots must
+    /// remain current, so results never apply after either text changes.
+    pub(crate) fn forwarded(
+        doc: &Document,
+        view: ViewId,
+        cancel: event::TaskHandle,
+        source: &Document,
+        servers: Vec<LanguageServerId>,
+    ) -> Self {
+        Self {
+            target: ViewRequest::new(doc, view, cancel.clone(), Vec::new()),
+            selection: doc.selection(view).clone(),
+            source: Some(DocumentRequest::new(source, cancel, servers)),
         }
     }
 
@@ -122,7 +141,12 @@ impl SelectionRequest {
 
     pub(crate) fn get<'a>(&self, editor: &'a Editor) -> Option<(&'a View, &'a Document)> {
         let (view, doc) = self.target.get(editor)?;
-        (doc.try_selection(view.id) == Some(&self.selection)).then_some((view, doc))
+        (doc.try_selection(view.id) == Some(&self.selection)
+            && self
+                .source
+                .as_ref()
+                .is_none_or(|source| source.is_current(editor)))
+        .then_some((view, doc))
     }
 }
 
