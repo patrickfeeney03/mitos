@@ -437,8 +437,8 @@ fn commit_as(dir: &Path, author: &str, date: &str, contents: &str) {
     );
 }
 
-/// The blame gutter text on one screen row, and the foreground of its marker.
-fn blame_cells(app: &TestApplication, row: u16) -> (String, tui::style::Color) {
+/// One screen row of the blame gutter: its text, the bar color and the name color.
+fn blame_cells(app: &TestApplication, row: u16) -> (String, tui::style::Color, tui::style::Color) {
     let (view, doc) = current_ref!(app.editor);
     let width = view::gutter::width(editor_config::GutterType::Blame, view, doc) as u16;
     let buffer = app.terminal_backend().buffer();
@@ -446,7 +446,9 @@ fn blame_cells(app: &TestApplication, row: u16) -> (String, tui::style::Color) {
     let text = (view.area.x..view.area.x + width)
         .map(|x| buffer[(x, y)].symbol())
         .collect();
-    (text, buffer[(view.area.x, y)].fg)
+    let bar = buffer[(view.area.x + width - 1, y)].fg;
+    let name = buffer[(view.area.x + 1, y)].fg;
+    (text, bar, name)
 }
 
 async fn wait_for_blame(app: &mut TestApplication, line: u32) -> anyhow::Result<()> {
@@ -468,6 +470,12 @@ async fn blame_gutter_marks_commit_runs_by_age_and_toggles_in_place() -> anyhow:
     std::fs::write(dir.path().join(".gitattributes"), "* text eol=lf\n")?;
     git(dir.path(), &["init"]);
     commit_as(dir.path(), "Ana Old", "2015-03-01T12:00:00Z", "one\ntwo\n");
+    commit_as(
+        dir.path(),
+        "Ana Old",
+        "2015-03-02T12:00:00Z",
+        "one\ntwo\nthree\n",
+    );
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
@@ -475,7 +483,7 @@ async fn blame_gutter_marks_commit_runs_by_age_and_toggles_in_place() -> anyhow:
         dir.path(),
         "Bo New",
         &format!("@{now} +0000"),
-        "one\ntwo\nthree\n",
+        "one\ntwo\nthree\nfour\n",
     );
 
     let mut config = test_config();
@@ -490,32 +498,38 @@ async fn blame_gutter_marks_commit_runs_by_age_and_toggles_in_place() -> anyhow:
         .with_config(config)
         .with_file(dir.path().join("file.txt"), None)
         .build()?;
-    wait_for_blame(&mut app, 2).await?;
+    wait_for_blame(&mut app, 3).await?;
 
-    let (first, old) = blame_cells(&app, 0);
-    let (second, old_again) = blame_cells(&app, 1);
-    let (third, new) = blame_cells(&app, 2);
+    let bar_only = format!("{}▎", " ".repeat(15));
+    let (first, old, cursor_name) = blame_cells(&app, 0);
+    let (second, old_again, _) = blame_cells(&app, 1);
+    let (third, _, _) = blame_cells(&app, 2);
+    let (fourth, new, other_name) = blame_cells(&app, 3);
     assert!(
-        first.starts_with('▎') && first.contains("y Ana Old"),
+        first.starts_with(" Ana Old") && first.ends_with("y ▎"),
         "{first:?}"
     );
+    assert_eq!(second, bar_only, "a run names its commit once");
     assert_eq!(
-        second,
-        format!("▎{}", " ".repeat(15)),
-        "a run names its commit once"
+        third, bar_only,
+        "a run that repeats the text above shows only its bar"
     );
-    assert!(
-        third.starts_with('▎') && third.contains("s Bo New"),
-        "{third:?}"
-    );
+    assert!(fourth.starts_with(" Bo New"), "{fourth:?}");
     assert_eq!(old, old_again);
-    assert_ne!(old, new, "old and new commits use different colors");
+    assert_ne!(
+        old, new,
+        "the file's oldest and newest commits differ in color"
+    );
+    assert_ne!(
+        cursor_name, other_name,
+        "the cursor's commit is highlighted"
+    );
 
     // An unsaved line has no commit, and the run after it names its commit again.
     press_keys(&mut app, "ggOadded<esc>").await?;
     wait_for_blame(&mut app, 1).await?;
     assert_eq!(blame_cells(&app, 0).0, " ".repeat(16));
-    assert!(blame_cells(&app, 1).0.contains("Ana Old"));
+    assert!(blame_cells(&app, 1).0.starts_with(" Ana Old"));
 
     let gutter_offset = |app: &TestApplication| {
         let (view, doc) = current_ref!(app.editor);

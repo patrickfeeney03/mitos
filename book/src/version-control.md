@@ -510,15 +510,20 @@ Available placeholders are:
 ## Blame gutter
 
 Press `Space g B` to show who last changed each line in a column on the left
-of the line numbers. Press it again to hide the column. The first line of each
-run from the same commit shows the annotation. The other lines show only a
-colored bar, so commit boundaries stay visible as you scroll.
+of the line numbers. Press it again to hide the column. Each annotation shows
+the author on the left and the commit's age on the right, such as `3d`, `2w` or
+`4mo`. Only the first line of a run from one commit has an annotation, and a
+run whose annotation matches the one above it shows none. A colored bar beside
+the line numbers marks every line, so commit boundaries stay visible as you
+scroll. The cursor's commit is highlighted wherever it appears in the file.
 
-Color shows age. Lines from the newest commits use the `ui.gutter.blame.new`
-theme color. Older commits fade toward `ui.gutter.blame.old` and reach it at
-two years. On a log scale, days, weeks and months stay distinguishable. Themes
-without RGB colors use the new color for commits up to about four weeks old
-and the old color after that. Unsaved and uncommitted lines are left blank.
+The bar and age are colored by how new the commit is compared with the rest of
+the file. The file's newest commit uses the `ui.gutter.blame.new` theme color
+and its oldest uses `ui.gutter.blame.old`, so each file uses the full range
+whether its history spans days or years. A log scale keeps commits from the
+same day close in color while days, weeks and months stay apart. Themes without
+RGB colors use only the two end colors. Unsaved and uncommitted lines are left
+blank.
 
 To show the column by default, add `blame` to the gutter layout in
 `config.toml`:
@@ -528,14 +533,17 @@ To show the column by default, add `blame` to the gutter layout in
 layout = ["blame", "diagnostics", "spacer", "line-numbers", "spacer", "diff"]
 
 [editor.gutters.blame]
-width = 20
-format = "{age} {author}"
+width = 22
+format = "{author}"
+format-right = "{age}"
 ```
 
-`format` accepts the [inline blame placeholders](#format). Annotations longer
-than the column end in `…`. Files outside a repository give the column's space
-back to the text. The column and inline blame share one blame computation, so
-using both costs nothing extra.
+`format` and `format-right` accept the [inline blame placeholders](#format).
+For example, `format = "{title}"` shows commit titles instead of authors.
+Annotations longer than the column end in `…`; the right side is kept whole.
+Files outside a repository give the column's space back to the text. The
+column and inline blame share one blame computation, so using both costs
+nothing extra.
 
 ## Resolving conflicts
 

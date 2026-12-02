@@ -833,10 +833,26 @@ impl PaneRenderer {
                     (true, false) => gutter_selected_style_virtual,
                 };
 
-                if let Some(style) =
-                    gutter(pos.doc_line, selected, pos.first_visual_line, &mut text)
+                if let Some(row) = gutter(pos.doc_line, selected, pos.first_visual_line, &mut text)
                 {
-                    renderer.set_stringn(x, y, &text, width, gutter_style.patch(style));
+                    let (head, tail) = match row.accent {
+                        Some((split, accent)) if text.is_char_boundary(split) => {
+                            let (head, tail) = text.split_at(split);
+                            (head, Some((tail, accent)))
+                        }
+                        _ => (text.as_str(), None),
+                    };
+                    renderer.set_stringn(x, y, head, width, gutter_style.patch(row.style));
+                    if let Some((tail, accent)) = tail {
+                        let column = head.width().min(width);
+                        renderer.set_stringn(
+                            x + column as u16,
+                            y,
+                            tail,
+                            width - column,
+                            gutter_style.patch(accent),
+                        );
+                    }
                 } else {
                     renderer.set_style(
                         Rect {

@@ -179,17 +179,20 @@ impl Default for GutterLineNumbersConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", default, deny_unknown_fields)]
 pub struct GutterBlameConfig {
-    /// Columns for the blame gutter, including its recency marker and padding.
+    /// Columns for the blame gutter, including its age bar and padding.
     pub width: usize,
-    /// Annotation text, using the same placeholders as inline blame.
+    /// Left-aligned annotation, using the same placeholders as inline blame.
     pub format: String,
+    /// Right-aligned annotation, drawn in the commit's age color.
+    pub format_right: String,
 }
 
 impl Default for GutterBlameConfig {
     fn default() -> Self {
         Self {
-            width: 20,
-            format: "{age} {author}".to_owned(),
+            width: 22,
+            format: "{author}".to_owned(),
+            format_right: "{age}".to_owned(),
         }
     }
 }
@@ -1812,14 +1815,15 @@ mod tests {
         );
         assert_eq!(short.gutters.blame, GutterBlameConfig::default());
         let detailed: Config = toml::from_str(
-            "[gutters]\nlayout = ['blame']\nblame = { width = 30, format = '{commit}' }",
+            "[gutters]\nlayout = ['blame']\nblame = { width = 30, format = '{commit}', format-right = '{date}' }",
         )
         .unwrap();
         assert_eq!(
             detailed.gutters.blame,
             GutterBlameConfig {
                 width: 30,
-                format: "{commit}".into()
+                format: "{commit}".into(),
+                format_right: "{date}".into(),
             }
         );
         round_trip(&detailed);

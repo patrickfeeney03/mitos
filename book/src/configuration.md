@@ -811,8 +811,9 @@ line endings stay hidden.
 | --- | --- | --- | --- |
 | `layout` | array | `["diagnostics", "spacer", "line-numbers", "spacer", "diff"]` | Ordered gutter components. Accepted names are `diagnostics`, `line-numbers`, `spacer`, `diff`, `code-action-hint`, and `blame`. |
 | `line-numbers.min-width` | integer | `3` | Minimum width of the line-number gutter. |
-| `blame.width` | integer | `20` | Columns used by the blame gutter, including its age bar and trailing space. |
-| `blame.format` | string | `"{age} {author}"` | Blame gutter annotation. Uses the [inline blame placeholders](version-control.md#format). |
+| `blame.width` | integer | `22` | Columns used by the blame gutter, including its padding and age bar. |
+| `blame.format` | string | `"{author}"` | Left side of each blame gutter annotation. Uses the [inline blame placeholders](version-control.md#format). |
+| `blame.format-right` | string | `"{age}"` | Right side of each blame gutter annotation, drawn in the commit's age color. |
 
 `diagnostics`, `diff`, `spacer`, and `code-action-hint` currently have no
 component-specific settings. The diagnostics gutter also displays debugger

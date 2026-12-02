@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-- Add a blame gutter: `Space g B` or `:vcs-toggle-blame-gutter` shows who last changed each line beside the line numbers, colored from new to old. Add `"blame"` to `editor.gutters.layout` to show it by default, and set `editor.gutters.blame.format` and `width` to change it. Inline blame formats also accept `{age}`, a compact age such as `3d`. See [Blame gutter](https://mitos.computer/docs/version-control.html#blame-gutter).
+- Add a blame gutter: `Space g B` or `:vcs-toggle-blame-gutter` shows who last changed each line beside the line numbers. Bars and ages are colored from each file's newest commit to its oldest. Add `"blame"` to `editor.gutters.layout` to show it by default, and set `editor.gutters.blame.format`, `format-right` and `width` to change it. Inline blame formats also accept `{age}`, a compact age such as `3d`. See [Blame gutter](https://mitos.computer/docs/version-control.html#blame-gutter).
 
 - Remove the `Space i` and `Space B` Git aliases. Use `Space g i` to inspect the current change and `Space g t` to toggle inline blame.
 
