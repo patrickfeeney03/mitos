@@ -530,9 +530,16 @@ The bar and age are colored by how new the commit is compared with the rest of
 the file. The file's newest commit uses the `ui.gutter.blame.new` theme color
 and its oldest uses `ui.gutter.blame.old`, so each file uses the full range
 whether its history spans days or years. A log scale keeps commits from the
-same day close in color while days, weeks and months stay apart. Themes without
-RGB colors use only the two end colors. Unsaved and uncommitted lines are left
-blank.
+same day close in color while days, weeks and months stay apart. Unsaved and
+uncommitted lines are left blank.
+
+Themes without the two scopes use the `diff.plus` foreground (or
+`ui.linenr.selected`) for new commits and the `ui.linenr` foreground (or
+`ui.text`) for old ones. Themes built on terminal palette colors can't blend,
+so they show four steps instead: the new color in bold, the new color, the old
+color, and the old color dimmed. Names use the line-number colors; if a theme
+styles `ui.linenr.selected` like `ui.linenr`, the cursor's commit is shown in
+bold.
 
 To show the column by default, add `blame` to the gutter layout in
 `config.toml`:
