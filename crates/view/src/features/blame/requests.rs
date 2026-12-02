@@ -12,7 +12,6 @@ use crate::{
     events::{ConfigDidChange, DocumentDidOpen, DocumentFocusLost},
     Document, DocumentId, Editor,
 };
-use editor_config::InlineBlameShow;
 
 #[derive(Clone)]
 pub struct BlameHandler {
@@ -105,9 +104,7 @@ impl Editor {
 
 fn request_visible_file_blame(editor: &mut Editor, doc_id: DocumentId) {
     // A queued refresh may outlive a visibility change or buffer switch.
-    if editor.config().inline_blame.show == InlineBlameShow::Never
-        || !editor.tree.views().any(|(view, _)| view.doc == doc_id)
-    {
+    if !editor.config().shows_blame() || !editor.tree.views().any(|(view, _)| view.doc == doc_id) {
         return;
     }
     request_blame(editor, doc_id);
@@ -123,7 +120,7 @@ fn request_blame(editor: &mut Editor, doc_id: DocumentId) {
 }
 
 fn request_visible_blame(editor: &mut Editor) {
-    if editor.config().inline_blame.show == InlineBlameShow::Never {
+    if !editor.config().shows_blame() {
         return;
     }
     let mut docs: Vec<_> = editor.tree.views().map(|(view, _)| view.doc).collect();
@@ -137,7 +134,7 @@ fn request_visible_blame(editor: &mut Editor) {
 pub(crate) fn register_hooks(events: &event::EventHub) {
     super::details::register_hooks(events);
     register_hook!(events => move |event: &mut DocumentDidOpen<'_>| {
-        if event.editor.config().inline_blame.show != InlineBlameShow::Never {
+        if event.editor.config().shows_blame() {
             // Open hooks run before the caller installs the document in a view.
             // Check visibility on the editor queue, after that transition finishes.
             let doc_id = event.doc;

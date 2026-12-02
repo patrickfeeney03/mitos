@@ -190,6 +190,37 @@ pub(super) fn toggle_inline_blame(cx: &mut Context) {
     }
 }
 
+pub(super) fn toggle_blame_gutter(cx: &mut Context) {
+    use crate::config::ConfigEvent;
+    use editor_config::GutterType;
+
+    let mut settings = cx.config.current.editor_settings();
+    let layout = &mut settings.editor.gutters.layout;
+    if let Some(position) = layout
+        .iter()
+        .position(|&gutter| gutter == GutterType::Blame)
+    {
+        layout.retain(|&gutter| gutter != GutterType::Blame);
+        cx.editor.last_blame_gutter_position = Some(position);
+    } else {
+        // Without a remembered position, show it at the far left.
+        let position = cx
+            .editor
+            .last_blame_gutter_position
+            .unwrap_or(0)
+            .min(layout.len());
+        layout.insert(position, GutterType::Blame);
+    }
+    if let Err(err) = cx
+        .config
+        .updates
+        .send(ConfigEvent::Update(Box::new(settings)))
+    {
+        cx.editor
+            .set_error(|| format!("Could not toggle the blame gutter: {err}"));
+    }
+}
+
 pub(super) fn changed_file_picker(cx: &mut Context) {
     changed_file_picker_for_scope(
         cx,
@@ -674,6 +705,13 @@ pub(super) mod typed {
         _args: Args,
     ) -> anyhow::Result<()> {
         run_command(cx, super::toggle_inline_blame)
+    }
+
+    pub(in crate::commands) fn toggle_blame_gutter(
+        cx: &mut compositor::Context,
+        _args: Args,
+    ) -> anyhow::Result<()> {
+        run_command(cx, super::toggle_blame_gutter)
     }
 
     macro_rules! repository_command {

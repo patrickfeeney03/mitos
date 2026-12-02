@@ -111,6 +111,8 @@ pub struct GutterConfig {
     pub layout: Vec<GutterType>,
     /// Options specific to the "line-numbers" gutter
     pub line_numbers: GutterLineNumbersConfig,
+    /// Options specific to the "blame" gutter
+    pub blame: GutterBlameConfig,
 }
 
 impl Default for GutterConfig {
@@ -124,6 +126,7 @@ impl Default for GutterConfig {
                 GutterType::Diff,
             ],
             line_numbers: GutterLineNumbersConfig::default(),
+            blame: GutterBlameConfig::default(),
         }
     }
 }
@@ -170,6 +173,24 @@ pub struct GutterLineNumbersConfig {
 impl Default for GutterLineNumbersConfig {
     fn default() -> Self {
         Self { min_width: 3 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", default, deny_unknown_fields)]
+pub struct GutterBlameConfig {
+    /// Columns for the blame gutter, including its recency marker and padding.
+    pub width: usize,
+    /// Annotation text, using the same placeholders as inline blame.
+    pub format: String,
+}
+
+impl Default for GutterBlameConfig {
+    fn default() -> Self {
+        Self {
+            width: 20,
+            format: "{age} {author}".to_owned(),
+        }
     }
 }
 
@@ -522,6 +543,12 @@ impl From<&WorkspaceTrustConfig> for workspace::trust::Config {
 }
 
 impl Config {
+    /// Whether inline blame or the blame gutter needs whole-file blame loaded.
+    pub fn shows_blame(&self) -> bool {
+        self.inline_blame.show != InlineBlameShow::Never
+            || self.gutters.layout.contains(&GutterType::Blame)
+    }
+
     pub fn code_action_hint(&self) -> bool {
         self.gutters.layout.contains(&GutterType::CodeActionHint)
             || self
@@ -1054,6 +1081,8 @@ pub enum GutterType {
     Diff,
     /// Indicator for when code actions are available
     CodeActionHint,
+    /// Git blame for each line, colored by how recent its commit is
+    Blame,
 }
 
 impl std::str::FromStr for GutterType {
@@ -1066,8 +1095,9 @@ impl std::str::FromStr for GutterType {
             "line-numbers" => Ok(Self::LineNumbers),
             "diff" => Ok(Self::Diff),
             "code-action-hint" => Ok(Self::CodeActionHint),
+            "blame" => Ok(Self::Blame),
             _ => anyhow::bail!(
-                "Gutter type can only be `diagnostics`, `spacer`, `line-numbers` or `diff`."
+                "Gutter type can only be `diagnostics`, `spacer`, `line-numbers`, `diff`, `code-action-hint` or `blame`."
             ),
         }
     }
@@ -1767,9 +1797,32 @@ mod tests {
             "gutters = ['unknown']",
             "[gutters]\nunknown = true",
             "gutters = 1",
+            "[gutters.blame]\nunknown = true",
         ] {
             assert!(toml::from_str::<Config>(source).is_err(), "{source}");
         }
+    }
+
+    #[test]
+    fn blame_gutter_names_and_options_round_trip() {
+        let short: Config = toml::from_str("gutters = ['blame', 'line-numbers']").unwrap();
+        assert_eq!(
+            short.gutters.layout,
+            [GutterType::Blame, GutterType::LineNumbers]
+        );
+        assert_eq!(short.gutters.blame, GutterBlameConfig::default());
+        let detailed: Config = toml::from_str(
+            "[gutters]\nlayout = ['blame']\nblame = { width = 30, format = '{commit}' }",
+        )
+        .unwrap();
+        assert_eq!(
+            detailed.gutters.blame,
+            GutterBlameConfig {
+                width: 30,
+                format: "{commit}".into()
+            }
+        );
+        round_trip(&detailed);
     }
 
     #[test]

@@ -20,6 +20,7 @@ Git provides the full set of version-control commands.
 | `Space g l`, `:vcs-history` | Browse repository commits and their changed files |
 | `Space g b`, `:vcs-blame` | Show the commit that last changed the current line |
 | `Space g t`, `:vcs-toggle-inline-blame` | Show or hide inline blame |
+| `Space g B`, `:vcs-toggle-blame-gutter` | Show or hide blame beside the line numbers |
 | `Space g S`, `:vcs-stashes` | Browse stashes |
 
 `s` means status, `S` stashes, `f` file history, and `l` log.
@@ -503,6 +504,38 @@ Available placeholders are:
 | `{date}` / `{time-ago}` | Commit date / relative age |
 | `{title}` / `{body}` | Commit title / body |
 | `{commit}` | Abbreviated commit ID |
+
+`{age}` is a shorter form of `{time-ago}`, such as `5m`, `3d`, `2w`, `4mo` or `1y`.
+
+## Blame gutter
+
+Press `Space g B` to show who last changed each line in a column on the left
+of the line numbers. Press it again to hide the column. The first line of each
+run from the same commit shows the annotation. The other lines show only a
+colored bar, so commit boundaries stay visible as you scroll.
+
+Color shows age. Lines from the newest commits use the `ui.gutter.blame.new`
+theme color. Older commits fade toward `ui.gutter.blame.old` and reach it at
+two years. On a log scale, days, weeks and months stay distinguishable. Themes
+without RGB colors use the new color for commits up to about four weeks old
+and the old color after that. Unsaved and uncommitted lines are left blank.
+
+To show the column by default, add `blame` to the gutter layout in
+`config.toml`:
+
+```toml
+[editor.gutters]
+layout = ["blame", "diagnostics", "spacer", "line-numbers", "spacer", "diff"]
+
+[editor.gutters.blame]
+width = 20
+format = "{age} {author}"
+```
+
+`format` accepts the [inline blame placeholders](#format). Annotations longer
+than the column end in `…`. Files outside a repository give the column's space
+back to the text. The column and inline blame share one blame computation, so
+using both costs nothing extra.
 
 ## Resolving conflicts
 
