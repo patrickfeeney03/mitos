@@ -521,12 +521,10 @@ Available placeholders are:
 ## Blame gutter
 
 Press `Space g B` to show who last changed each line in a column on the left
-of the line numbers. Press it again to hide the column. Each annotation shows
-the author on the left and the commit's age on the right, such as `3d`, `2w` or
-`4mo`. Only the first line of a run from one commit has an annotation, and a
-run whose annotation matches the one above it shows none. A colored bar beside
-the line numbers marks every line, so commit boundaries stay visible as you
-scroll. Annotations for the cursor's commit are highlighted.
+of the line numbers. Press it again to hide the column. Each line shows the
+author on the left and the commit's age on the right, such as `3d`, `2w` or
+`4mo`, beside a colored bar. Lines from the cursor's commit have highlighted
+names, so you can see every line it last changed.
 
 The bar and age are colored by how new the commit is compared with the rest of
 the file. The file's newest commit uses the `ui.gutter.blame.new` theme color
