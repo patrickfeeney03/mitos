@@ -1,11 +1,9 @@
 //! Git blame beside the line numbers, colored by how new each commit is
 //! compared with the rest of its file.
 //!
-//! Each row reads `␠author␠␠␠␠age␠▎`: names in the line-number color, the age
-//! and bar in the commit's color. Only the first row of a commit's run shows
-//! text, and a run whose text matches the run above shows only its bar.
-//! Which rows show text depends only on the file and the scroll position, so
-//! moving the cursor never changes the column's shape.
+//! Each line reads `␠author␠␠␠␠age␠▎`: names in the line-number color, the
+//! age and bar in the commit's color. Lines from the cursor's commit have
+//! highlighted names. Soft-wrapped rows continue the bar without text.
 
 use editor_config::GutterType;
 use editor_core::unicode::width::UnicodeWidthChar as _;
@@ -20,7 +18,7 @@ use view::{
 
 use super::{RowFn, RowStyle};
 
-/// Drawn on every row of a commit, beside the code it describes.
+/// Drawn on every row, beside the code it describes.
 const BAR: char = '▎';
 
 pub(super) fn blame<'doc>(doc: PresentedDocument<'doc>, view: &View, theme: &Theme) -> RowFn<'doc> {
@@ -42,41 +40,31 @@ pub(super) fn blame<'doc>(doc: PresentedDocument<'doc>, view: &View, theme: &The
         .ok()
         .and_then(|line| source.line_blame_details(line).ok());
 
-    let mut previous: Option<&'doc vcs::LineBlame> = None;
-    let mut shown: Option<(String, String)> = None;
+    // Consecutive lines usually share a commit; format each run once.
+    let mut formatted: Option<(&'doc vcs::LineBlame, String, String)> = None;
     Box::new(move |line, _selected, first_visual_line, out| {
         let blame = u32::try_from(line)
             .ok()
-            .and_then(|line| source.line_blame_details(line).ok());
-        let Some(blame) = blame else {
-            if first_visual_line {
-                previous = None;
-                shown = None;
-            }
-            return None;
-        };
+            .and_then(|line| source.line_blame_details(line).ok())?;
         let accent = heat.style(blame.heat());
-        let starts_run = first_visual_line && !previous.is_some_and(|p| std::ptr::eq(p, blame));
-        if first_visual_line {
-            previous = Some(blame);
+        if !first_visual_line {
+            bar_only(out, width);
+            return Some(accent.into());
         }
-        if starts_run {
-            let annotation = (
+        let (_, left, right) = match &mut formatted {
+            Some(cached) if std::ptr::eq(cached.0, blame) => cached,
+            slot => slot.insert((
+                blame,
                 blame.parse_format(&left_format),
                 blame.parse_format(&right_format),
-            );
-            if shown.as_ref() != Some(&annotation) {
-                let current = cursor_commit.is_some_and(|commit| std::ptr::eq(commit, blame));
-                let split = annotated(out, &annotation.0, &annotation.1, width);
-                shown = Some(annotation);
-                return Some(RowStyle {
-                    style: if current { names_selected } else { names },
-                    accent: Some((split, accent)),
-                });
-            }
-        }
-        bar_only(out, width);
-        Some(accent.into())
+            )),
+        };
+        let split = annotated(out, left, right, width);
+        let current = cursor_commit.is_some_and(|commit| std::ptr::eq(commit, blame));
+        Some(RowStyle {
+            style: if current { names_selected } else { names },
+            accent: Some((split, accent)),
+        })
     })
 }
 

@@ -463,7 +463,7 @@ async fn wait_for_blame(app: &mut TestApplication, line: u32) -> anyhow::Result<
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn blame_gutter_marks_commit_runs_by_age_and_toggles_in_place() -> anyhow::Result<()> {
+async fn blame_gutter_names_every_line_by_age_and_toggles_in_place() -> anyhow::Result<()> {
     use editor_config::GutterType;
 
     let dir = tempfile::tempdir()?;
@@ -500,37 +500,42 @@ async fn blame_gutter_marks_commit_runs_by_age_and_toggles_in_place() -> anyhow:
         .build()?;
     wait_for_blame(&mut app, 3).await?;
 
-    let bar_only = format!("{}▎", " ".repeat(15));
-    let (first, old, cursor_name) = blame_cells(&app, 0);
-    let (second, old_again, _) = blame_cells(&app, 1);
-    let (third, _, _) = blame_cells(&app, 2);
-    let (fourth, new, other_name) = blame_cells(&app, 3);
+    let rows = |app: &TestApplication| (0..4).map(|row| blame_cells(app, row)).collect::<Vec<_>>();
+    let before = rows(&app);
+    let [(first, old, cursor_name), (second, old_again, same_commit_name), (third, ..), (fourth, new, other_name)] =
+        before.as_slice()
+    else {
+        unreachable!()
+    };
     assert!(
         first.starts_with(" Ana Old") && first.ends_with("y ▎"),
         "{first:?}"
     );
-    assert_eq!(second, bar_only, "a run names its commit once");
-    assert_eq!(
-        third, bar_only,
-        "a run that repeats the text above shows only its bar"
-    );
+    assert_eq!(second, first, "every line names its commit");
+    assert_eq!(third, first);
     assert!(fourth.starts_with(" Bo New"), "{fourth:?}");
     assert_eq!(old, old_again);
     assert_ne!(
         old, new,
         "the file's oldest and newest commits differ in color"
     );
+    assert_eq!(cursor_name, same_commit_name);
     assert_ne!(
         cursor_name, other_name,
-        "the cursor's commit is highlighted"
+        "lines from the cursor's commit are highlighted"
     );
-    // Moving onto a run whose text repeats the one above keeps it hidden.
-    press_keys(&mut app, "jj").await?;
-    assert_eq!(blame_cells(&app, 2).0, bar_only);
-    assert_eq!(blame_cells(&app, 0).0, first);
+    // Moving the cursor changes the highlight, never the text.
+    press_keys(&mut app, "3j").await?;
+    let after = rows(&app);
+    assert!(
+        before.iter().zip(&after).all(|(b, a)| b.0 == a.0),
+        "{after:?}"
+    );
+    assert_eq!(after[3].2, *cursor_name, "the highlight follows the cursor");
+    assert_eq!(after[0].2, *other_name);
     press_keys(&mut app, "gg").await?;
 
-    // An unsaved line has no commit, and the run after it names its commit again.
+    // An unsaved line has no commit.
     press_keys(&mut app, "ggOadded<esc>").await?;
     wait_for_blame(&mut app, 1).await?;
     assert_eq!(blame_cells(&app, 0).0, " ".repeat(16));
