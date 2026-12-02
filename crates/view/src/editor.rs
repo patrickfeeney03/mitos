@@ -127,6 +127,8 @@ pub struct Editor {
     last_motion: Option<Motion>,
     /// Most recent visible inline blame mode, restored when toggling it back on.
     pub last_inline_blame_show: Option<editor_config::InlineBlameShow>,
+    /// Where the blame gutter was in the layout, restored when toggling it back on.
+    pub last_blame_gutter_position: Option<usize>,
     pub last_cwd: Option<PathBuf>,
     pub dir_stack: VecDeque<PathBuf>,
 
@@ -260,6 +262,7 @@ impl Editor {
             idle_timer: Box::pin(sleep(conf.idle_timeout)),
             last_motion: None,
             last_inline_blame_show: None,
+            last_blame_gutter_position: None,
             last_cwd: None,
             config,
             auto_pairs,

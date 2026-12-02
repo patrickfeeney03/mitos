@@ -15,6 +15,21 @@ pub fn width<'a>(gutter: GutterType, view: &View, doc: impl Into<PresentedDocume
         GutterType::Spacer => 1,
         GutterType::Diff => 1,
         GutterType::CodeActionHint => 1,
+        GutterType::Blame => blame_width(view, doc),
+    }
+}
+
+/// The blame gutter keeps its width while blame loads, so text doesn't shift
+/// when it arrives. Documents that can't have blame give the space back.
+fn blame_width(view: &View, doc: PresentedDocument<'_>) -> usize {
+    let source = doc.source();
+    let available = source.path().is_some()
+        && !source.is_binary()
+        && !matches!(source.file_blame(), Some(Err(_)));
+    if available {
+        view.gutters.blame.width
+    } else {
+        0
     }
 }
 
@@ -90,6 +105,7 @@ mod tests {
         let gutters = GutterConfig {
             layout: vec![GutterType::Diagnostics, GutterType::LineNumbers],
             line_numbers: GutterLineNumbersConfig { min_width: 10 },
+            ..Default::default()
         };
 
         let mut view = View::new(DocumentId::default(), gutters, event::Redraw::default());
@@ -103,10 +119,22 @@ mod tests {
     }
 
     #[test]
+    fn blame_gutter_is_hidden_for_documents_without_a_file() {
+        let gutters = GutterConfig {
+            layout: vec![GutterType::Blame],
+            ..Default::default()
+        };
+        let view = View::new(DocumentId::default(), gutters, event::Redraw::default());
+        let doc = crate::document::test_document("abc\n");
+        assert_eq!(width(GutterType::Blame, &view, &doc), 0);
+    }
+
+    #[test]
     fn test_line_numbers_gutter_width_resizes() {
         let gutters = GutterConfig {
             layout: vec![GutterType::Diagnostics, GutterType::LineNumbers],
             line_numbers: GutterLineNumbersConfig { min_width: 1 },
+            ..Default::default()
         };
 
         let mut view = View::new(DocumentId::default(), gutters, event::Redraw::default());

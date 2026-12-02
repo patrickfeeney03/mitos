@@ -219,11 +219,22 @@ impl LineBlame {
         )
     }
 
+    /// How recent the commit is, from 1.0 now to 0.0 after two years.
+    /// Commits without a readable time count as old.
+    pub fn recency(&self) -> f32 {
+        self.timestamp
+            .map_or(0.0, |seconds| time::recency(seconds, time::now()))
+    }
+
     /// Format borrowed commit metadata; compute relative time only if requested.
     pub fn parse_format(&self, format: &str) -> String {
         let time_ago = LazyCell::new(|| {
             self.timestamp
                 .map(|seconds| time::format_relative_time(seconds, time::now()))
+        });
+        let age = LazyCell::new(|| {
+            self.timestamp
+                .map(|seconds| time::format_compact_age(seconds, time::now()))
         });
         let mut output = String::with_capacity(format.len());
         let mut literal_start = 0;
@@ -241,6 +252,8 @@ impl LineBlame {
             let variable = &format[start + 1..variable_end];
             let value = if variable == "time-ago" {
                 Some(time_ago.as_deref())
+            } else if variable == "age" {
+                Some(age.as_deref())
             } else {
                 self.get_variable(variable)
             };

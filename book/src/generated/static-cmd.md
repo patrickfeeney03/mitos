@@ -138,6 +138,7 @@
 | `vcs_goto_previous_conflict` | Go to the previous unresolved conflict | normal: `` [m ``, select: `` [m `` |
 | `vcs_blame_line` | Show line blame | normal: `` <space>gb ``, select: `` <space>gb `` |
 | `vcs_toggle_inline_blame` | Toggle inline blame | normal: `` <space>gt ``, select: `` <space>gt `` |
+| `vcs_toggle_blame_gutter` | Toggle blame gutter | normal: `` <space>gB ``, select: `` <space>gB `` |
 | `vcs_history_picker` | Browse commits | normal: `` <space>gl ``, select: `` <space>gl `` |
 | `vcs_file_history_picker` | Browse file history | normal: `` <space>gf ``, select: `` <space>gf `` |
 | `vcs_stash_picker` | Browse stashes | normal: `` <space>gS ``, select: `` <space>gS `` |

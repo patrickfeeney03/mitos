@@ -126,6 +126,7 @@
 | `:vcs-repository-changes` | Browse changed files throughout the current repository. |
 | `:vcs-stashes` | Browse Git stashes in the current repository. |
 | `:vcs-toggle-inline-blame` | Show or hide inline Git blame. |
+| `:vcs-toggle-blame-gutter` | Show or hide Git blame beside the line numbers. |
 | `:clear-register` | Clear given register. If no argument is provided, clear all registers. |
 | `:set-register` | Set contents of the given register. |
 | `:redraw` | Clear and re-render the whole UI |

@@ -809,12 +809,16 @@ line endings stay hidden.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `layout` | array | `["diagnostics", "spacer", "line-numbers", "spacer", "diff"]` | Ordered gutter components. Accepted names are `diagnostics`, `line-numbers`, `spacer`, `diff`, and `code-action-hint`. |
+| `layout` | array | `["diagnostics", "spacer", "line-numbers", "spacer", "diff"]` | Ordered gutter components. Accepted names are `diagnostics`, `line-numbers`, `spacer`, `diff`, `code-action-hint`, and `blame`. |
 | `line-numbers.min-width` | integer | `3` | Minimum width of the line-number gutter. |
+| `blame.width` | integer | `20` | Columns used by the blame gutter, including its age bar and trailing space. |
+| `blame.format` | string | `"{age} {author}"` | Blame gutter annotation. Uses the [inline blame placeholders](version-control.md#format). |
 
 `diagnostics`, `diff`, `spacer`, and `code-action-hint` currently have no
 component-specific settings. The diagnostics gutter also displays debugger
-breakpoints; the code-action gutter indicates available actions.
+breakpoints; the code-action gutter indicates available actions. The `blame`
+gutter shows who last changed each line, colored by age; see
+[Blame gutter](version-control.md#blame-gutter).
 
 ### `[editor.soft-wrap]`
 

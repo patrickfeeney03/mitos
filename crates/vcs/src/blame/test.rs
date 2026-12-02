@@ -367,6 +367,22 @@ mod formatting {
     }
 
     #[test]
+    fn compact_age_and_recency_follow_the_commit_time() {
+        assert_eq!(bob().parse_format("{age} {author}"), "Bob TheBuilder");
+        assert_eq!(bob().recency(), 0.0, "undated commits count as old");
+        let three_days_ago = LineBlame {
+            timestamp: Some(super::super::time::now() - 3 * 86_400 - 60),
+            ..bob()
+        };
+        assert_eq!(
+            three_days_ago.parse_format("{age} {author}"),
+            "3d Bob TheBuilder"
+        );
+        let recency = three_days_ago.recency();
+        assert!(0.7 < recency && recency < 0.9, "{recency}");
+    }
+
+    #[test]
     fn format_preserves_literals_unknown_variables_and_unicode() {
         assert_eq!(bob().parse_format("literal text"), "literal text");
         assert_eq!(

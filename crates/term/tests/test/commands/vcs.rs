@@ -410,6 +410,160 @@ async fn narrow_views_keep_error_diagnostics_ahead_of_inline_blame() -> anyhow::
     Ok(())
 }
 
+/// Commit `file.txt` as `author`, dated `date` (anything `git commit --date` accepts).
+fn commit_as(dir: &Path, author: &str, date: &str, contents: &str) {
+    std::fs::write(dir.join("file.txt"), contents).unwrap();
+    git(dir, &["add", "."]);
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["commit", "-m", author])
+        .env_remove("GIT_DIR")
+        .env("GIT_AUTHOR_NAME", author)
+        .env("GIT_AUTHOR_EMAIL", "test@example.com")
+        .env("GIT_AUTHOR_DATE", date)
+        .env("GIT_COMMITTER_NAME", author)
+        .env("GIT_COMMITTER_EMAIL", "test@example.com")
+        .env("GIT_COMMITTER_DATE", date)
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", "commit.gpgsign")
+        .env("GIT_CONFIG_VALUE_0", "false")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// The blame gutter text on one screen row, and the foreground of its marker.
+fn blame_cells(app: &TestApplication, row: u16) -> (String, tui::style::Color) {
+    let (view, doc) = current_ref!(app.editor);
+    let width = view::gutter::width(editor_config::GutterType::Blame, view, doc) as u16;
+    let buffer = app.terminal_backend().buffer();
+    let y = view.area.y + row;
+    let text = (view.area.x..view.area.x + width)
+        .map(|x| buffer[(x, y)].symbol())
+        .collect();
+    (text, buffer[(view.area.x, y)].fg)
+}
+
+async fn wait_for_blame(app: &mut TestApplication, line: u32) -> anyhow::Result<()> {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while current_ref!(app.editor).1.line_blame_details(line).is_err() {
+            run_event_loop_until_idle(app).await;
+        }
+    })
+    .await?;
+    // Draw a frame that includes the loaded blame.
+    press_keys(app, "<esc>").await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn blame_gutter_marks_commit_runs_by_age_and_toggles_in_place() -> anyhow::Result<()> {
+    use editor_config::GutterType;
+
+    let dir = tempfile::tempdir()?;
+    std::fs::write(dir.path().join(".gitattributes"), "* text eol=lf\n")?;
+    git(dir.path(), &["init"]);
+    commit_as(dir.path(), "Ana Old", "2015-03-01T12:00:00Z", "one\ntwo\n");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    commit_as(
+        dir.path(),
+        "Bo New",
+        &format!("@{now} +0000"),
+        "one\ntwo\nthree\n",
+    );
+
+    let mut config = test_config();
+    config.editor.gutters.layout = vec![GutterType::Blame, GutterType::LineNumbers];
+    config.editor.gutters.blame.width = 16;
+    assert_eq!(
+        config.editor.inline_blame.show,
+        InlineBlameShow::Never,
+        "the gutter loads blame by itself"
+    );
+    let mut app = AppBuilder::new()
+        .with_config(config)
+        .with_file(dir.path().join("file.txt"), None)
+        .build()?;
+    wait_for_blame(&mut app, 2).await?;
+
+    let (first, old) = blame_cells(&app, 0);
+    let (second, old_again) = blame_cells(&app, 1);
+    let (third, new) = blame_cells(&app, 2);
+    assert!(
+        first.starts_with('▎') && first.contains("y Ana Old"),
+        "{first:?}"
+    );
+    assert_eq!(
+        second,
+        format!("▎{}", " ".repeat(15)),
+        "a run names its commit once"
+    );
+    assert!(
+        third.starts_with('▎') && third.contains("s Bo New"),
+        "{third:?}"
+    );
+    assert_eq!(old, old_again);
+    assert_ne!(old, new, "old and new commits use different colors");
+
+    // An unsaved line has no commit, and the run after it names its commit again.
+    press_keys(&mut app, "ggOadded<esc>").await?;
+    wait_for_blame(&mut app, 1).await?;
+    assert_eq!(blame_cells(&app, 0).0, " ".repeat(16));
+    assert!(blame_cells(&app, 1).0.contains("Ana Old"));
+
+    let gutter_offset = |app: &TestApplication| {
+        let (view, doc) = current_ref!(app.editor);
+        view.gutter_offset(doc)
+    };
+    let shown = gutter_offset(&app);
+    press_keys(&mut app, "<space>gB").await?;
+    assert_eq!(
+        app.editor.config().gutters.layout,
+        [GutterType::LineNumbers]
+    );
+    assert_eq!(gutter_offset(&app) + 16, shown);
+    press_keys(&mut app, ":vcs-toggle-blame-gutter<ret>").await?;
+    assert_eq!(
+        app.editor.config().gutters.layout,
+        [GutterType::Blame, GutterType::LineNumbers]
+    );
+    assert_eq!(gutter_offset(&app), shown);
+    assert!(app.close().await.is_empty());
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn blame_gutter_gives_its_space_back_outside_a_repository() -> anyhow::Result<()> {
+    use editor_config::GutterType;
+
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("file.txt");
+    std::fs::write(&path, "untracked\n")?;
+    let mut config = test_config();
+    config.editor.gutters.layout = vec![GutterType::Blame, GutterType::LineNumbers];
+    let mut app = AppBuilder::new()
+        .with_config(config)
+        .with_file(path, None)
+        .build()?;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while current_ref!(app.editor).1.file_blame().is_none() {
+            run_event_loop_until_idle(&mut app).await;
+        }
+    })
+    .await?;
+    assert!(current_ref!(app.editor).1.file_blame().unwrap().is_err());
+    let (view, doc) = current_ref!(app.editor);
+    assert_eq!(view::gutter::width(GutterType::Blame, view, doc), 0);
+    assert!(app.close().await.is_empty());
+    Ok(())
+}
+
 #[derive(Default)]
 struct TestClipboard(std::sync::Mutex<String>);
 

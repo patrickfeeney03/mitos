@@ -14,6 +14,8 @@ use view::{
     Editor, View,
 };
 
+mod blame;
+
 type GutterFn<'doc> = Box<dyn FnMut(usize, bool, bool, &mut String) -> Option<Style> + 'doc>;
 pub(super) fn style<'doc>(
     gutter: GutterType,
@@ -29,6 +31,7 @@ pub(super) fn style<'doc>(
         GutterType::Spacer => padding(editor, doc, view, theme, is_focused),
         GutterType::Diff => diff(editor, doc, view, theme, is_focused),
         GutterType::CodeActionHint => code_action_hint(editor, doc, view, theme, is_focused),
+        GutterType::Blame => blame::blame(editor, doc, view, theme, is_focused),
     }
 }
 

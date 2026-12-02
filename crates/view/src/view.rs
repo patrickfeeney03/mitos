@@ -822,6 +822,7 @@ mod tests {
             GutterConfig {
                 layout: vec![GutterType::LineNumbers],
                 line_numbers: GutterLineNumbersConfig { min_width: 1 },
+                ..Default::default()
             },
             event::Redraw::default(),
         );
@@ -972,6 +973,7 @@ mod tests {
             GutterConfig {
                 layout: vec![GutterType::Diagnostics],
                 line_numbers: GutterLineNumbersConfig::default(),
+                ..Default::default()
             },
             event::Redraw::default(),
         );
@@ -1002,6 +1004,7 @@ mod tests {
             GutterConfig {
                 layout: vec![],
                 line_numbers: GutterLineNumbersConfig::default(),
+                ..Default::default()
             },
             event::Redraw::default(),
         );

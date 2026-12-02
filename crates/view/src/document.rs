@@ -619,7 +619,7 @@ impl Document {
             None => self.diff_handle = None,
         }
         self.version_control_head = vcs.head_name;
-        if self.config.load().inline_blame.show != editor_config::InlineBlameShow::Never
+        if self.config.load().shows_blame()
             && let Some(handler) = self.blame.handler().cloned()
         {
             handler.schedule_refresh(self.id());

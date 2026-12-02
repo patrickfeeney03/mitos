@@ -172,6 +172,7 @@ impl MappableCommand {
         vcs_goto_previous_conflict => super::conflicts::previous, "Go to the previous unresolved conflict",
         vcs_blame_line => super::vcs::blame_line, "Show line blame",
         vcs_toggle_inline_blame => super::vcs::toggle_inline_blame, "Toggle inline blame",
+        vcs_toggle_blame_gutter => super::vcs::toggle_blame_gutter, "Toggle blame gutter",
         vcs_history_picker => super::vcs::git_history, "Browse commits",
         vcs_file_history_picker => super::vcs::git_file_history, "Browse file history",
         vcs_stash_picker => super::vcs::git_stash_picker, "Browse stashes",
@@ -1496,6 +1497,13 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
         aliases: &[],
         doc: "Show or hide inline Git blame.",
         action: CommandAction::Committed(super::vcs::typed::toggle_blame),
+        args: CommandArgs::new(&[], &[]),
+    },
+    TypableCommand {
+        name: "vcs-toggle-blame-gutter",
+        aliases: &[],
+        doc: "Show or hide Git blame beside the line numbers.",
+        action: CommandAction::Committed(super::vcs::typed::toggle_blame_gutter),
         args: CommandArgs::new(&[], &[]),
     },
     TypableCommand {
