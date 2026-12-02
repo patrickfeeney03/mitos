@@ -11,7 +11,7 @@ use stdx::rope::RopeExt as _;
 use theme::Theme;
 use view::{
     document::PresentedDocument,
-    graphics::{Color, Style},
+    graphics::{Color, Modifier, Style},
     gutter::width,
     View,
 };
@@ -32,7 +32,11 @@ pub(super) fn blame<'doc>(doc: PresentedDocument<'doc>, view: &View, theme: &The
     let (left_format, right_format) = (config.format.clone(), config.format_right.clone());
     let heat = Heat::new(theme);
     let names = theme.get("ui.linenr");
-    let names_selected = theme.get("ui.linenr.selected");
+    let names_selected = match theme.get("ui.linenr.selected") {
+        // Some themes style both alike; keep the cursor's commit visible.
+        selected if selected == names => names.add_modifier(Modifier::BOLD),
+        selected => selected,
+    };
     let text = doc.text();
     let cursor_line =
         text.char_to_line_idx(doc.selection(view.id).primary().cursor(text.slice(..)));
@@ -127,7 +131,7 @@ fn text_width(text: &str) -> usize {
 }
 
 /// Styles between a file's oldest and newest commits. RGB colors blend;
-/// terminal palette colors switch halfway.
+/// terminal palette colors step through four shades using bold and dim text.
 struct Heat {
     old: Style,
     new: Style,
@@ -135,31 +139,38 @@ struct Heat {
 
 impl Heat {
     fn new(theme: &Theme) -> Self {
-        let foreground = |scope: &str| match theme.get(scope).fg {
-            Some(color) => Style::default().fg(color),
-            None => Style::default(),
+        // Use the first scope with a foreground, so themes that leave one
+        // undefined still get two distinct ends.
+        let foreground = |scopes: &[&str]| {
+            scopes
+                .iter()
+                .find_map(|scope| theme.get(scope).fg)
+                .map_or_else(Style::default, |color| Style::default().fg(color))
         };
         Self {
             new: theme
                 .try_get_exact("ui.gutter.blame.new")
-                .unwrap_or_else(|| foreground("diff.plus")),
+                .unwrap_or_else(|| foreground(&["diff.plus", "ui.linenr.selected"])),
             old: theme
                 .try_get_exact("ui.gutter.blame.old")
-                .unwrap_or_else(|| foreground("ui.linenr")),
+                .unwrap_or_else(|| foreground(&["ui.linenr", "ui.text"])),
         }
     }
 
     fn style(&self, heat: f32) -> Style {
-        let base = if heat >= 0.5 { self.new } else { self.old };
+        let heat = heat.clamp(0.0, 1.0);
         match (self.old.fg, self.new.fg) {
             (Some(Color::Rgb(r0, g0, b0)), Some(Color::Rgb(r1, g1, b1))) => {
-                let t = heat.clamp(0.0, 1.0);
                 let mix = |old: u8, new: u8| {
-                    (f32::from(old) + (f32::from(new) - f32::from(old)) * t).round() as u8
+                    (f32::from(old) + (f32::from(new) - f32::from(old)) * heat).round() as u8
                 };
+                let base = if heat >= 0.5 { self.new } else { self.old };
                 base.fg(Color::Rgb(mix(r0, r1), mix(g0, g1), mix(b0, b1)))
             }
-            _ => base,
+            _ if heat >= 0.75 => self.new.add_modifier(Modifier::BOLD),
+            _ if heat >= 0.5 => self.new,
+            _ if heat >= 0.25 => self.old,
+            _ => self.old.add_modifier(Modifier::DIM),
         }
     }
 }
@@ -209,7 +220,7 @@ mod tests {
     }
 
     #[test]
-    fn rgb_colors_blend_and_palette_colors_switch_halfway() {
+    fn rgb_colors_blend_and_palette_colors_step_through_four_shades() {
         let heat = Heat {
             old: Style::default().fg(Color::Rgb(0, 0, 0)),
             new: Style::default().fg(Color::Rgb(200, 100, 50)),
@@ -221,7 +232,18 @@ mod tests {
             old: Style::default().fg(Color::Gray),
             new: Style::default().fg(Color::Green),
         };
-        assert_eq!(palette.style(0.49).fg, Some(Color::Gray));
-        assert_eq!(palette.style(0.5).fg, Some(Color::Green));
+        let shades = [0.0, 0.3, 0.6, 0.9].map(|heat| palette.style(heat));
+        assert_eq!(
+            shades[0],
+            Style::default().fg(Color::Gray).add_modifier(Modifier::DIM)
+        );
+        assert_eq!(shades[1], Style::default().fg(Color::Gray));
+        assert_eq!(shades[2], Style::default().fg(Color::Green));
+        assert_eq!(
+            shades[3],
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD)
+        );
     }
 }
