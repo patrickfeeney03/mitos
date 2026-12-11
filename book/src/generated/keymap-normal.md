@@ -345,6 +345,8 @@
 | `` <space>gt `` | Toggle inline blame | `` vcs_toggle_inline_blame `` |
 | `` <space>gB `` | Toggle blame gutter | `` vcs_toggle_blame_gutter `` |
 | `` <space>gS `` | Browse stashes | `` vcs_stash_picker `` |
+| `` <space>gn `` | Write a review note on the selected lines | `` vcs_note `` |
+| `` <space>gN `` | Browse review notes | `` vcs_notes_picker `` |
 
 #### `` <space>x `` — Debug
 

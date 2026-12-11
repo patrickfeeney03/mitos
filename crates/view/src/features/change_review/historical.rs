@@ -260,6 +260,15 @@ impl HistoricalReviewRequest {
         }
     }
 
+    /// Whether the newer side is a snapshot of the open buffer rather than a fixed version.
+    pub(super) fn compares_buffer(&self) -> bool {
+        match &self.input {
+            #[cfg(feature = "git")]
+            Input::Revisions { buffer, .. } => buffer.is_some(),
+            _ => false,
+        }
+    }
+
     pub(super) fn is_current(&self, editor: &Editor) -> bool {
         self.trusted
             == editor

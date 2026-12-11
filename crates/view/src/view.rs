@@ -347,9 +347,10 @@ impl View {
 
     pub fn gutters_for(&self, doc: &Document) -> &[GutterType] {
         if doc.review().is_some() {
+            // Reviews have no diagnostics, so that column shows only review note markers.
             &[
                 GutterType::LineNumbers,
-                GutterType::Spacer,
+                GutterType::Diagnostics,
                 GutterType::Diff,
                 GutterType::Spacer,
             ]

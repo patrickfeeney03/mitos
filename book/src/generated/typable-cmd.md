@@ -135,6 +135,11 @@
 | `:vcs-stashes` | Browse Git stashes in the current repository. |
 | `:vcs-toggle-inline-blame` | Show or hide inline Git blame. |
 | `:vcs-toggle-blame-gutter` | Show or hide Git blame beside the line numbers. |
+| `:vcs-note` | Write a review note on the selected lines. Without text, edit the note in a prompt. Empty text deletes the note. |
+| `:vcs-notes` | Browse review notes. |
+| `:vcs-notes-yank` | Copy all review notes to the clipboard as Markdown. |
+| `:vcs-notes-send` | Run a shell command with all review notes as Markdown on its input. |
+| `:vcs-notes-clear` | Delete all review notes. |
 | `:clear-register` | Clear given register. If no argument is provided, clear all registers. |
 | `:set-register` | Set contents of the given register. |
 | `:redraw` | Clear and re-render the whole UI |

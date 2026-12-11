@@ -149,6 +149,8 @@
 | `vcs_diff_open_source` | Jump from a diff review to its source location | normal: `` <ret> ``, select: `` <ret> `` |
 | `vcs_diff_open_file` | Open the current file from a diff review |  |
 | `vcs_changed_file_picker_in_repository` | Open changed file picker in repository |  |
+| `vcs_note` | Write a review note on the selected lines | normal: `` <space>gn ``, select: `` <space>gn `` |
+| `vcs_notes_picker` | Browse review notes | normal: `` <space>gN ``, select: `` <space>gN `` |
 | `select_references_to_symbol_under_cursor` | Select symbol references | normal: `` <space>h ``, select: `` <space>h `` |
 | `workspace_symbol_picker` | Open workspace symbol picker |  |
 | `syntax_workspace_symbol_picker` | Open workspace symbol picker from syntax information |  |

@@ -336,6 +336,8 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
                 "t" => vcs_toggle_inline_blame,
                 "B" => vcs_toggle_blame_gutter,
                 "S" => vcs_stash_picker,
+                "n" => vcs_note,
+                "N" => vcs_notes_picker,
             },
             "a" => code_action,
             "l" => show_code_lenses_under_cursor,

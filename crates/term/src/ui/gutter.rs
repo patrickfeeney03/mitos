@@ -159,6 +159,21 @@ fn code_lens<'doc>(
     })
 }
 
+fn review_note<'doc>(
+    editor: &'doc Editor,
+    doc: PresentedDocument<'doc>,
+    theme: &Theme,
+) -> GutterFn<'doc> {
+    let style = theme.get("info");
+    let lines = editor.noted_lines(doc.source());
+    Box::new(move |line, _, first_visual_line, out| {
+        (first_visual_line && lines.binary_search(&line).is_ok()).then(|| {
+            out.push('✎');
+            style
+        })
+    })
+}
+
 fn diff<'doc>(
     _editor: &'doc Editor,
     doc: PresentedDocument<'doc>,
@@ -433,11 +448,13 @@ fn diagnostics_or_breakpoints<'doc>(
     let mut breakpoints = breakpoints(editor, doc, view, theme, is_focused);
     let mut execution_pause_indicator = execution_pause_indicator(editor, doc, theme, is_focused);
     let mut lenses = code_lens(editor, doc, theme);
+    let mut notes = review_note(editor, doc, theme);
 
     Box::new(move |line, selected, first_visual_line: bool, out| {
         execution_pause_indicator(line, selected, first_visual_line, out)
             .or_else(|| breakpoints(line, selected, first_visual_line, out))
             .or_else(|| diagnostics(line, selected, first_visual_line, out))
+            .or_else(|| notes(line, selected, first_visual_line, out))
             .or_else(|| lenses(line, selected, first_visual_line, out))
     })
 }

@@ -8,6 +8,7 @@
 - Add a blame gutter: `Space g B` or `:vcs-toggle-blame-gutter` shows who last changed each line beside the line numbers. Bars and ages are colored from each file's newest commit to its oldest. Add `"blame"` to `editor.gutters.layout` to show it by default, and set `editor.gutters.blame.format`, `format-right` and `width` to change it. Inline blame formats also accept `{age}`, a compact age such as `3d`. See [Blame gutter](https://mitos.computer/docs/version-control.html#blame-gutter).
 - Remove the `Space i` and `Space B` Git aliases. Use `Space g i` to inspect the current change and `Space g t` to toggle inline blame.
 - Review your changes against a branch or commit with `:vcs-diff main`. Pass a branch or commit to `:vcs-changes` or `:vcs-repository-changes` to list every file changed since it meets `HEAD`, or choose **Review changes since this commit** from `Alt-a` in the history pickers. [Version control documentation](https://mitos.computer/docs/version-control.html#review-buffers)
+- Write review notes on lines in files and diffs with `Space g n`, then copy them all with `:vcs-notes-yank` or pipe them to a shell command with `:vcs-notes-send`, for example to hand a review to a coding agent. [Review notes](https://mitos.computer/docs/version-control.html#review-notes)
 
 ## [0.3.0](https://github.com/mitos-editor/mitos/compare/v0.2.1...v0.3.0) - 2026-12-05
 

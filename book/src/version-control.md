@@ -22,8 +22,10 @@ Git provides the full set of version-control commands.
 | `Space g t`, `:vcs-toggle-inline-blame` | Show or hide inline blame |
 | `Space g B`, `:vcs-toggle-blame-gutter` | Show or hide blame beside the line numbers |
 | `Space g S`, `:vcs-stashes` | Browse stashes |
+| `Space g n`, `:vcs-note` | Write a [review note](#review-notes) on the selected lines |
+| `Space g N`, `:vcs-notes` | Browse review notes |
 
-`s` means status, `S` stashes, `f` file history, and `l` log.
+`s` means status, `S` stashes, `f` file history, `l` log, and `n` note.
 
 Find other version-control commands by searching for `vcs-` in the command palette (`Space ?`).
 
@@ -219,6 +221,60 @@ line emphasis. No setup is required.
 
 Comparison does not prove that code behaves the same. Moved blocks still appear
 as removed and added text.
+
+### Review notes
+
+Review notes collect your comments on code, for example code that a coding
+agent wrote, and hand them all off as one text. Notes last until you quit Mitos.
+
+1. Select lines in a file or a review buffer.
+2. Press `Space g n` and type the note.
+3. Repeat for other lines.
+4. Run `:vcs-notes-yank` to copy all notes, or `:vcs-notes-send` to pipe them
+   to a shell command.
+
+A pencil in the gutter marks lines that have a note. Press `Space g n` on the
+same lines to edit their note. Clear the text to delete the note.
+
+In a review buffer, added and unchanged rows note the lines of the newer
+version. Removed rows note the lines of the older version, such as `HEAD`, when
+the selection has only removed rows. Hunk headers have no source lines.
+
+| Key or command | Action |
+| --- | --- |
+| `Space g n`, `:vcs-note [text]` | Write or edit the note on the selected lines |
+| `Space g N`, `:vcs-notes` | Browse notes. `Enter` opens the noted lines, and `Ctrl-x` deletes a note |
+| `:vcs-notes-yank` | Copy all notes to the clipboard |
+| `:vcs-notes-send <command>` | Run a shell command with all notes on its standard input |
+| `:vcs-notes-clear` | Delete all notes |
+
+`:vcs-notes-send` reports the command's error output when the command fails.
+For example, `:vcs-notes-send cat > review.md` saves the notes to a file. A
+command that pastes its input into your agent's terminal sends the notes
+straight to the agent.
+
+The notes are Markdown. Each note shows its location, the noted lines when you
+wrote the note, and your text:
+
+````markdown
+Review notes (2)
+
+src/parser.rs:12-13
+```rust
+let value = input.parse().unwrap();
+let total = value * 2;
+```
+Return the parse error instead of panicking.
+
+src/parser.rs:40 (removed, as of HEAD)
+```rust
+validate(&input)?;
+```
+Why is validation gone?
+````
+
+`Ctrl-x` is the quicklist picker's `remove_entry` binding, so remapping it in
+`[keys.quicklist-picker]` changes it in both pickers.
 
 ## Change navigation and restoration
 
