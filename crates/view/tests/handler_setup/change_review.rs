@@ -1109,6 +1109,59 @@ async fn deleted_historical_rows_open_the_before_version_without_recreating_the_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn reopening_a_historical_version_returns_to_its_buffer() -> anyhow::Result<()> {
+    use view::{document::DocumentKind, features::change_review::HistoricalReviewRequest};
+    let mut f = Fixture::new("first\nsecond\n")?;
+    prepare(&mut f, "initial");
+    let path = current_ref!(f.editor).1.path().unwrap().to_owned();
+    let repo = vcs::operations::GitRepository::discover(&path)?;
+    let commit = repo
+        .history_page(repo.history_cursor(None)?.unwrap())
+        .await?
+        .commits
+        .remove(0);
+    let relative = stdx::path::canonicalize_existing(&path)
+        .strip_prefix(repo.root())?
+        .to_owned();
+    let file = repo
+        .commit_files(&commit, 0)
+        .await?
+        .into_iter()
+        .find(|file| file.path() == relative)
+        .unwrap();
+    let (before, after) = file.endpoints(&commit, 0)?;
+    let request = HistoricalReviewRequest::revisions(&f.editor, repo, before, after)?;
+    let review = f
+        .editor
+        .open_historical_review(request.clone(), Action::Replace);
+    finish_review(&mut f, review).await?;
+    let review_view = f.editor.tree.focus();
+    let revisions = |f: &Fixture| {
+        f.editor
+            .documents()
+            .filter(|doc| doc.display_metadata().kind == DocumentKind::Revision)
+            .count()
+    };
+    f.editor.open_review_source(true, Action::VerticalSplit)?;
+    let source = current_ref!(f.editor).1.id();
+    f.editor.focus(review_view);
+    f.editor.open_review_source(true, Action::Replace)?;
+    assert_eq!(current_ref!(f.editor).1.id(), source);
+    assert_eq!(revisions(&f), 1);
+    assert_eq!(
+        f.editor
+            .open_historical_version(request.clone(), Action::Replace),
+        source
+    );
+    assert_eq!(
+        f.editor.open_historical_version(request, Action::Replace),
+        source
+    );
+    assert_eq!(revisions(&f), 1);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn historical_sides_detect_their_own_languages_and_open_with_source_syntax(
 ) -> anyhow::Result<()> {
     use vcs::operations::history::RevisionFile;

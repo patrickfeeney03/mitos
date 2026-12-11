@@ -582,9 +582,8 @@ impl Editor {
                 .and_then(|row| if before { row.before } else { row.after })
                 .or_else(|| state.review.after_line_at(doc.cursor_line(view.id)))
                 .ok_or_else(|| anyhow::anyhow!("This row has no source location"))?;
-            let (path, label) = request.source_metadata(before);
-            let workspace = request.workspace.clone();
-            self.open_historical_source(path, workspace, label, source, action, before);
+            let side = request.side(before);
+            self.open_historical_source(side, source, action, before);
             let (view, doc) = crate::current!(self);
             let line = line.min(
                 doc.text()
