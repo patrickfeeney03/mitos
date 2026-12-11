@@ -834,6 +834,47 @@ async fn repository_history_selects_merge_parents_and_retains_nested_browsers() 
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn history_action_lists_changes_since_the_selected_commit() -> anyhow::Result<()> {
+    let Some(root) = isolation::workspace(
+        "test::git_diff::history_action_lists_changes_since_the_selected_commit",
+    )?
+    else {
+        return Ok(());
+    };
+    let workspace = root.join("workspace");
+    git(&workspace, &["init"]);
+    for name in ["edited.txt", "kept.txt"] {
+        std::fs::write(workspace.join(name), "original\n")?;
+    }
+    git(&workspace, &["add", "."]);
+    git(&workspace, &["commit", "-m", "starting point"]);
+    let base = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&workspace)
+        .args(["rev-parse", "HEAD"])
+        .output()?;
+    assert!(base.status.success());
+    let base = String::from_utf8(base.stdout)?;
+    std::fs::write(workspace.join("edited.txt"), "committed later\n")?;
+    git(&workspace, &["commit", "-am", "later work"]);
+    std::fs::write(workspace.join("untracked.txt"), "not committed\n")?;
+
+    let mut app = AppBuilder::new().with_config(test_config()).build()?;
+    keys(&mut app, ":vcs-history<ret>starting point").await?;
+    preview_contains(&mut app, &base[..12]).await?;
+    keys(&mut app, "<A-a>since").await?;
+    // Let the asynchronous matcher select the requested action before accepting it.
+    preview_contains(&mut app, "Review changes since this commit").await?;
+    keys(&mut app, "<ret>").await?;
+    preview_contains(&mut app, &format!("Changed Since {}", &base[..12])).await?;
+    // The committed edit and the untracked file, but not the file left unchanged.
+    preview_contains(&mut app, "2/2").await?;
+    preview_contains(&mut app, "edited.txt").await?;
+    preview_contains(&mut app, "untracked.txt").await?;
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn review_highlighting_follows_visible_rows_after_a_large_fold() -> anyhow::Result<()> {
     use stdx::rope::RopeExt as _;
     use tui::style::Color;
