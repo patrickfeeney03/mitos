@@ -111,6 +111,18 @@ impl ReviewNotes {
     pub fn clear(&mut self) {
         self.notes.clear();
     }
+
+    /// One-based line ranges noted in `path` on `side`.
+    pub(crate) fn ranges<'a>(
+        &'a self,
+        path: &'a Path,
+        side: &'a NoteSide,
+    ) -> impl Iterator<Item = &'a RangeInclusive<usize>> + 'a {
+        self.notes
+            .iter()
+            .filter(move |note| note.path == path && &note.side == side)
+            .map(|note| &note.lines)
+    }
 }
 
 /// Text of the zero-based lines `first..=last`, without the final line ending.
@@ -154,6 +166,27 @@ impl Editor {
             note.body.clone_from(&existing.body);
         }
         Ok(note)
+    }
+
+    /// Zero-based lines of `doc` that carry a note, in order.
+    pub fn noted_lines(&self, doc: &Document) -> Vec<usize> {
+        if self.review_notes.is_empty() {
+            return Vec::new();
+        }
+        if let Some(review) = doc.review() {
+            return review.noted_rows(&self.review_notes);
+        }
+        let Some((path, side)) = file_location(doc) else {
+            return Vec::new();
+        };
+        let mut lines: Vec<_> = self
+            .review_notes
+            .ranges(&path, &side)
+            .flat_map(|lines| lines.start() - 1..=lines.end() - 1)
+            .collect();
+        lines.sort_unstable();
+        lines.dedup();
+        lines
     }
 
     /// All notes as Markdown, each with its location, the quoted lines and its body.

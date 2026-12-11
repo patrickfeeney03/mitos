@@ -1,6 +1,6 @@
 use std::{path::Path, time::Duration};
 
-use super::helpers::{isolation, keys, run_event_loop_until_idle, AppBuilder};
+use super::helpers::{isolation, keys, run_event_loop_until_idle, screen, AppBuilder};
 use term::application::TestApplication;
 use view::{current_ref, features::change_review::ReviewLineKind};
 
@@ -83,6 +83,7 @@ async fn notes_on_file_lines_are_edited_by_noting_the_same_lines_and_deleted_by_
          ```\n\
          Edited\n"
     );
+    assert!(screen(&app).contains('✎'));
 
     keys(&mut app, "ggx<space>gn<C-u><ret>").await?;
     status(&mut app, "Removed note").await?;
@@ -186,6 +187,8 @@ async fn notes_in_a_diff_count_removed_rows_in_the_old_version_and_other_rows_in
          ```\n\
          Why remove it?\n"
     );
+    keys(&mut app, "").await?;
+    assert_eq!(screen(&app).matches('✎').count(), 2);
     assert!(app.close().await.is_empty());
     Ok(())
 }

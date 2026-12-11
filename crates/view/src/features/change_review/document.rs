@@ -17,7 +17,7 @@ use text_diff::ReviewLine;
 use super::{run_review, Review, ReviewLineKind, ReviewRequest, ReviewSnapshot, ReviewSource};
 use crate::{
     editor::Action,
-    review_notes::{NoteSide, ReviewNote},
+    review_notes::{NoteSide, ReviewNote, ReviewNotes},
     Document, DocumentId, Editor,
 };
 
@@ -198,6 +198,29 @@ impl ReviewDocument {
             quote: crate::review_notes::quote(source.text(before).slice(..), first, last),
             body: String::new(),
         })
+    }
+
+    /// Rows whose source line carries a note, in order.
+    pub(crate) fn noted_rows(&self, notes: &ReviewNotes) -> Vec<usize> {
+        let [after, before] = [false, true].map(|before| {
+            let (path, side) = self.note_location(before);
+            notes.ranges(&path, &side).cloned().collect::<Vec<_>>()
+        });
+        if after.is_empty() && before.is_empty() {
+            return Vec::new();
+        }
+        self.review
+            .lines
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| {
+                Self::row_line(row).is_some_and(|(side, line)| {
+                    let ranges = if side { &before } else { &after };
+                    ranges.iter().any(|lines| lines.contains(&(line + 1)))
+                })
+            })
+            .map(|(row, _)| row)
+            .collect()
     }
 }
 
