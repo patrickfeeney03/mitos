@@ -197,6 +197,16 @@ async fn filter(
     ))
 }
 
+fn shell_command(shell: &[String], command: &str, directory: &Path) -> anyhow::Result<Command> {
+    anyhow::ensure!(!shell.is_empty(), "No shell set");
+    let mut process = Command::new(&shell[0]);
+    process
+        .current_dir(directory)
+        .args(&shell[1..])
+        .arg(command);
+    Ok(process)
+}
+
 /// Run in the caller's captured directory. Dropping the future kills the shell and
 /// drops its input writer; no detached task retains the process's stdin.
 pub async fn run(
@@ -205,12 +215,7 @@ pub async fn run(
     input: Option<Rope>,
     directory: &Path,
 ) -> anyhow::Result<Tendril> {
-    anyhow::ensure!(!shell.is_empty(), "No shell set");
-    let mut process = Command::new(&shell[0]);
-    process
-        .current_dir(directory)
-        .args(&shell[1..])
-        .arg(command);
+    let process = shell_command(shell, command, directory)?;
     let output = super::process::output(process, input.as_ref()).await?;
     let output = if !output.status.success() && output.stderr.is_empty() {
         match output.status.code() {
@@ -224,6 +229,27 @@ pub async fn run(
         String::from_utf8_lossy(&output.stdout)
     };
     Ok(Tendril::from(output))
+}
+
+/// Like [`run`], for a command whose output is not wanted: a failure carries the
+/// command's error output, or its exit status when it printed nothing.
+pub async fn send(
+    shell: &[String],
+    command: &str,
+    input: Rope,
+    directory: &Path,
+) -> anyhow::Result<()> {
+    let process = shell_command(shell, command, directory)?;
+    let output = super::process::output(process, Some(&input)).await?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let error = String::from_utf8_lossy(&output.stderr);
+    match (error.trim(), output.status.code()) {
+        ("", Some(code)) => anyhow::bail!("Shell command failed: status {code}"),
+        ("", None) => anyhow::bail!("Shell command failed"),
+        (error, _) => anyhow::bail!("Shell command failed: {error}"),
+    }
 }
 
 pub(crate) fn register_hooks(events: &event::EventHub) {

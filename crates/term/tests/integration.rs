@@ -63,6 +63,7 @@ mod test {
     mod pull_diagnostics;
     mod quicklist;
     mod rename;
+    mod review_notes;
     mod rulers;
     mod selection_undo;
     mod semantic_tokens;

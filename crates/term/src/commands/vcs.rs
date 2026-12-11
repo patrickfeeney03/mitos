@@ -20,6 +20,7 @@ mod test_support;
 mod actions;
 #[cfg(feature = "git")]
 mod history;
+pub(super) mod notes;
 #[cfg(feature = "git")]
 mod repository;
 
@@ -631,7 +632,7 @@ pub(super) mod typed {
     use anyhow::bail;
 
     /// Adapt bindable Git commands while preserving their compositor callbacks.
-    fn run_command(
+    pub(in crate::commands) fn run_command(
         cx: &mut compositor::Context,
         command: fn(&mut super::Context),
     ) -> anyhow::Result<()> {
