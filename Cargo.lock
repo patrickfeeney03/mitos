@@ -208,9 +208,10 @@ dependencies = [
 
 [[package]]
 name = "buffer"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "core",
+ "serde",
  "thiserror 2.0.21",
 ]
 
@@ -269,9 +270,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.12.0"
+version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66"
+checksum = "53b4e5299ae8fd0d9e848f3efafd5b4feed729b8c731df9d62375cb1efdc3f4e"
 dependencies = [
  "find-msvc-tools",
  "jobserver",
@@ -315,25 +316,26 @@ dependencies = [
 
 [[package]]
 name = "clipboard"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "clipboard-win",
  "libc",
  "log",
+ "schemars",
  "serde",
  "serde_json",
  "stdx",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "clipboard-win"
-version = "5.4.3"
+version = "5.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "052af7878466feccda12ba7a6a67d019d712f296809559b47c12c8cc196d3a9a"
+checksum = "9b76efc7832e7f5d7c01ab24ca5cd8041a47dd58e2f6054bfb53a815a2b4bf6f"
 dependencies = [
  "error-code",
 ]
@@ -371,7 +373,7 @@ dependencies = [
 
 [[package]]
 name = "command-line"
-version = "0.2.1"
+version = "0.3.0"
 
 [[package]]
 name = "compact_str"
@@ -404,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "encoding_rs",
  "jiff",
@@ -413,6 +415,7 @@ dependencies = [
  "quickcheck",
  "regex",
  "ropey",
+ "schemars",
  "serde",
  "smallvec",
  "smartstring",
@@ -595,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "dap"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "dap-types",
@@ -613,8 +616,9 @@ dependencies = [
 
 [[package]]
 name = "dap-types"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
+ "schemars",
  "serde",
  "serde_json",
 ]
@@ -669,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "debugger"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "dap-types",
@@ -755,9 +759,10 @@ dependencies = [
 
 [[package]]
 name = "diagnostics"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "core",
+ "schemars",
  "serde",
  "serde_json",
  "slotmap",
@@ -823,6 +828,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
+name = "dyn-clone"
+version = "1.0.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
+
+[[package]]
 name = "ecow"
 version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -830,7 +841,7 @@ checksum = "78e4f79b296fbaab6ce2e22d52cb4c7f010fe0ebe7a32e34fa25885fd797bd02"
 
 [[package]]
 name = "editor-config"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clipboard",
@@ -838,6 +849,7 @@ dependencies = [
  "diagnostics",
  "language-config",
  "pane-layout",
+ "schemars",
  "serde",
  "toml",
  "ui-core",
@@ -916,7 +928,7 @@ dependencies = [
 
 [[package]]
 name = "event"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "futures-executor",
@@ -975,7 +987,7 @@ dependencies = [
 
 [[package]]
 name = "file-watch"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "filesentry",
  "ignore",
@@ -1028,9 +1040,9 @@ dependencies = [
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.16"
+version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
+checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
 
 [[package]]
 name = "finl_unicode"
@@ -1167,7 +1179,7 @@ dependencies = [
 
 [[package]]
 name = "fuzzy"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "nucleo-matcher",
 ]
@@ -2201,7 +2213,7 @@ dependencies = [
 
 [[package]]
 name = "grammar-build"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "cc",
@@ -2691,9 +2703,9 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "jiff"
-version = "1.0.3"
+version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
 dependencies = [
  "jiff-core",
  "jiff-static",
@@ -2702,23 +2714,23 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
 name = "jiff-core"
-version = "1.0.2"
+version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d44c923edf2bf456a982253f1a9ee1f6e89e421dffd0065d9b9a581da0def58f"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
 dependencies = [
  "log",
 ]
 
 [[package]]
 name = "jiff-static"
-version = "1.0.3"
+version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4996f71e569e3a3e32b925c28ef8f0027dc30bb1d594b33eeda409eea185f5c8"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
 dependencies = [
  "jiff-core",
  "proc-macro2",
@@ -2755,7 +2767,7 @@ dependencies = [
  "simd_cesu8",
  "thiserror 2.0.21",
  "walkdir",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -2839,7 +2851,7 @@ checksum = "bf36173d4167ed999940f804952e6b08197cae5ad5d572eb4db150ce8ad5d58f"
 
 [[package]]
 name = "language"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -2861,13 +2873,14 @@ dependencies = [
 
 [[package]]
 name = "language-config"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "core",
  "dap-types",
  "diagnostics",
  "globset",
+ "schemars",
  "serde",
  "serde_json",
  "smartstring",
@@ -2944,12 +2957,13 @@ checksum = "11d3d7f243d5c5a8b9bb5d6dd2b1602c0cb0b9db1621bafc7ed66e35ff9fe092"
 
 [[package]]
 name = "loader"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "etcetera",
  "gix",
  "log",
+ "schemars",
  "serde",
  "snippets",
  "stdx",
@@ -3001,7 +3015,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "lsp"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "core",
@@ -3045,9 +3059,9 @@ dependencies = [
 
 [[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "memmap2"
@@ -3315,8 +3329,9 @@ dependencies = [
 
 [[package]]
 name = "pane-layout"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
+ "schemars",
  "serde",
  "slotmap",
  "ui-core",
@@ -3362,7 +3377,7 @@ dependencies = [
  "libc",
  "redox_syscall 0.5.3",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -3374,12 +3389,12 @@ dependencies = [
  "libc",
  "redox_syscall 0.9.5",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
 name = "parsec"
-version = "0.2.1"
+version = "0.3.0"
 
 [[package]]
 name = "percent-encoding"
@@ -3846,9 +3861,9 @@ dependencies = [
 
 [[package]]
 name = "ratatui-image"
-version = "11.1.0"
+version = "12.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9593d10c61ec2007f429d1fafc4f4a19fecdbae4d06b531a2d505227fb82f5ea"
+checksum = "0be0d5b279af3c6d1b269feeaa9a8faddb36a85944c6881b0b509a103e6953d7"
 dependencies = [
  "base64-simd",
  "flate2",
@@ -4255,6 +4270,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "schemars"
+version = "1.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab508826f74a77ca9d5aba6ff19b522583ee3eaf28a19384ff3d0e5835fadf6e"
+dependencies = [
+ "dyn-clone",
+ "ref-cast",
+ "schemars_derive",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "schemars_derive"
+version = "1.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1c3a92094fa7d61aa124645844facb6b554dfc797136d0f5fd1f890e2bffc69"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_derive_internals",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4262,7 +4302,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "search"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "core",
@@ -4344,6 +4384,17 @@ name = "serde_derive"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_derive_internals"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f852137cce035d6a4df67ccce505ff6b3e9fd3a10e3e52b24dc71e650bb1a9bd"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4540,7 +4591,7 @@ checksum = "b7c388c1b5e93756d0c740965c41e8822f866621d41acbdf6336a6a168f8840c"
 
 [[package]]
 name = "snippets"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "core",
@@ -4614,7 +4665,7 @@ dependencies = [
 
 [[package]]
 name = "spelling"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "core",
@@ -4641,7 +4692,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "stdx"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "dunce",
  "etcetera",
@@ -4655,7 +4706,7 @@ dependencies = [
  "tempfile",
  "unicode-segmentation",
  "which",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4756,7 +4807,7 @@ dependencies = [
 
 [[package]]
 name = "syntax-symbols"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -4796,10 +4847,11 @@ dependencies = [
 
 [[package]]
 name = "term"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arc-swap",
+ "base64 0.22.1",
  "buffer",
  "clipboard",
  "command-line",
@@ -4827,9 +4879,11 @@ dependencies = [
  "pulldown-cmark",
  "ratatui-image",
  "same-file",
+ "schemars",
  "search",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "signal-hook 0.4.6",
  "signal-hook-tokio",
  "snippets",
@@ -4848,10 +4902,11 @@ dependencies = [
  "toml",
  "tui",
  "ui-core",
+ "uuid",
  "vcs",
  "view",
  "vt100",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "workspace",
 ]
 
@@ -4865,7 +4920,7 @@ dependencies = [
  "parking_lot 0.12.5",
  "rustix 1.1.6",
  "signal-hook 0.3.18",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4879,7 +4934,7 @@ dependencies = [
  "parking_lot 0.12.5",
  "rustix 1.1.6",
  "signal-hook 0.3.18",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4956,7 +5011,7 @@ dependencies = [
 
 [[package]]
 name = "text-diff"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "core",
  "gix-imara-diff",
@@ -4969,7 +5024,7 @@ dependencies = [
 
 [[package]]
 name = "text-io"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "chardetng",
@@ -4980,7 +5035,7 @@ dependencies = [
 
 [[package]]
 name = "text-layout"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "core",
  "stdx",
@@ -4989,7 +5044,7 @@ dependencies = [
 
 [[package]]
 name = "text-render"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "core",
  "editor-config",
@@ -5013,13 +5068,14 @@ dependencies = [
 
 [[package]]
 name = "theme"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arrayvec",
  "core",
  "loader",
  "log",
+ "schemars",
  "serde",
  "tempfile",
  "toml",
@@ -5325,7 +5381,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "tui"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "crossterm",
  "log",
@@ -5351,12 +5407,13 @@ checksum = "2896d95c02a80c6d6a5d6e953d479f5ddf2dfdb6a244441010e373ac0fb88971"
 
 [[package]]
 name = "ui-core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "bitflags 2.13.2",
  "indexmap",
  "ratatui-core",
+ "schemars",
  "serde",
  "unicode-segmentation",
  "unicode-width",
@@ -5489,7 +5546,7 @@ dependencies = [
 
 [[package]]
 name = "vcs"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -5515,7 +5572,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "view"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -5547,6 +5604,7 @@ dependencies = [
  "search",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "slotmap",
  "snippets",
  "spelling",
@@ -5855,9 +5913,9 @@ dependencies = [
 
 [[package]]
 name = "which"
-version = "8.0.6"
+version = "8.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bae2f2b2b816647a1cab1acc91f5bd20812d53cb344382635ec2181940c8034f"
+checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
 dependencies = [
  "libc",
 ]
@@ -5955,6 +6013,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-result"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5997,7 +6061,16 @@ version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -6080,7 +6153,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -6182,7 +6255,7 @@ dependencies = [
 
 [[package]]
 name = "word-index"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "core",
  "foldhash 0.2.0",
@@ -6193,7 +6266,7 @@ dependencies = [
 
 [[package]]
 name = "workspace"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "globset",
  "log",
@@ -6220,14 +6293,16 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "core",
  "gix",
  "grammar-build",
  "language",
+ "language-config",
  "loader",
  "ropey",
+ "schemars",
  "serde",
  "serde_json",
  "stdx",

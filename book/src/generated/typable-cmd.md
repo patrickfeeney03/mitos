@@ -5,6 +5,9 @@
 | `:quit`, `:q` | Close the current view. |
 | `:quit!`, `:q!` | Force close the current view, ignoring unsaved changes. |
 | `:open`, `:o`, `:edit`, `:e` | Open a file from disk into the current view. |
+| `:recent-files`, `:oldfiles` | Open the recent files picker. |
+| `:recover` | Review and recover unsaved file edits from a previous editor run. |
+| `:recover-policy` | Choose whether to keep recovery drafts for this workspace. |
 | `:buffer-close`, `:bc`, `:bclose` | Close the current buffer. |
 | `:buffer-close!`, `:bc!`, `:bclose!` | Close the current buffer forcefully, ignoring unsaved changes. |
 | `:buffer-close-others`, `:bco`, `:bcloseother` | Close all buffers but the currently focused one. |
@@ -71,10 +74,14 @@
 | `:debug-start`, `:dbg` | Start a debug session from a given template with given parameters. |
 | `:debug-remote`, `:dbg-tcp` | Connect to a debug adapter by TCP address and start a debugging session from a given template with given parameters. |
 | `:debug-evaluate` | Evaluate expression in current debug context. |
-| `:split-vertical`, `:vs` | Open the file in a vertical split. |
-| `:split-vertical-new`, `:vnew` | Open a scratch buffer in a vertical split. |
-| `:split-horizontal`, `:hs`, `:sp` | Open the file in a horizontal split. |
-| `:split-horizontal-new`, `:hnew` | Open a scratch buffer in a horizontal split. |
+| `:split-right`, `:vs`, `:split-vertical` | Split right, optionally opening a file. |
+| `:split-right-new`, `:vnew`, `:split-vertical-new` | Open a scratch buffer to the right. |
+| `:split-down`, `:hs`, `:sp`, `:split-horizontal` | Split down, optionally opening a file. |
+| `:split-down-new`, `:hnew`, `:split-horizontal-new` | Open a scratch buffer below. |
+| `:split-left` | Split left, optionally opening a file. |
+| `:split-left-new` | Open a scratch buffer to the left. |
+| `:split-up` | Split up, optionally opening a file. |
+| `:split-up-new` | Open a scratch buffer above. |
 | `:tutor` | Open the tutorial. |
 | `:goto`, `:g` | Go to line number. |
 | `:set-language`, `:lang` | Set the language of current buffer (show current language if no value specified). |
@@ -82,6 +89,7 @@
 | `:set-option`, `:set` | Set a config option at runtime.<br>For example to disable smart case search, use `:set search.smart-case false`. |
 | `:toggle-option`, `:toggle` | Toggle a config option at runtime.<br>For example to toggle smart case search, use `:toggle search.smart-case`. |
 | `:get-option`, `:get` | Get the current value of a config option. |
+| `:clear-search-highlights` | Clear search highlights in the focused split. |
 | `:sort` | Stably sort selected contents. Supports --numeric (-n), --natural (-N), --length (-l), --key (-k) REGEX and --ignore-leading-blanks (-b), plus --insensitive (-i) and --reverse (-r). |
 | `:reflow` | Hard-wrap the current selection of lines to a given width. |
 | `:tree-sitter-subtree`, `:ts-subtree` | Display the smallest tree-sitter subtree that spans the primary selection, primarily for debugging queries. |
