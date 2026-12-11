@@ -534,3 +534,80 @@ async fn resumed_history_budget_counts_only_the_requested_page() -> Result<()> {
     assert!(third.next.is_none());
     Ok(())
 }
+
+fn commit_base(repo: &GitRepository) -> crate::ReviewBase {
+    crate::ReviewBase::Commit(repo.open(false).unwrap().head_id().unwrap().detach())
+}
+
+#[tokio::test]
+async fn review_bases_meet_head_and_list_every_change_since_them() -> Result<()> {
+    let dir = empty_git_repo();
+    let root = dir.path();
+    std::fs::write(root.join(".gitattributes"), "* text eol=lf\n")?;
+    let renamed = "line one\nline two\nline three\nline four\n";
+    std::fs::write(root.join("old.txt"), renamed)?;
+    std::fs::write(root.join("edited.txt"), "base\n")?;
+    commit(root, "base");
+    let repo = GitRepository::discover(root)?;
+    let base = commit_base(&repo);
+    exec_git_cmd(&["checkout", "-q", "-b", "feature"], root);
+    std::fs::write(root.join("feature.txt"), "feature only\n")?;
+    commit(root, "feature");
+    exec_git_cmd(&["checkout", "-q", "main"], root);
+    exec_git_cmd(&["mv", "old.txt", "new.txt"], root);
+    std::fs::write(root.join("committed.txt"), "committed\n")?;
+    commit(root, "main");
+    std::fs::write(root.join("edited.txt"), "uncommitted\n")?;
+
+    // A diverged branch meets HEAD at their merge base; an ancestor is its own base.
+    assert_eq!(repo.review_base("feature").await?, base);
+    assert_eq!(repo.review_base("HEAD~1").await?, base);
+    assert_eq!(
+        repo.review_base("missing").await.unwrap_err().to_string(),
+        "No branch or commit named missing"
+    );
+
+    let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+    crate::DiffProviderRegistry::default().for_each_file_status(
+        crate::ChangedFileScope::Repository(root.to_owned()),
+        base,
+        false,
+        move |_, status| sender.send(status.unwrap()).is_ok(),
+    );
+    let mut changes = Vec::new();
+    while let Some(status) = receiver.recv().await {
+        assert!(status.staged.is_none());
+        let name = |path: &Path| path.file_name().unwrap().to_string_lossy().into_owned();
+        changes.push(match status.change() {
+            FileChange::Renamed { from_path, to_path } => {
+                format!("renamed {} {}", name(from_path), name(to_path))
+            }
+            FileChange::Added { path } => format!("added {}", name(path)),
+            FileChange::Modified { path } => format!("modified {}", name(path)),
+            change => panic!("unexpected change {change:?}"),
+        });
+    }
+    assert_eq!(
+        changes,
+        [
+            "added committed.txt",
+            "modified edited.txt",
+            "renamed old.txt new.txt"
+        ]
+    );
+
+    // A review of today's file reads the base version from before the committed rename.
+    let new = repo.root().join("new.txt");
+    let status = FileStatus {
+        staged: None,
+        unstaged: Some(FileChange::Modified { path: new }),
+    };
+    let comparison = crate::DiffProviderRegistry::default().read_current_comparison(
+        &status,
+        crate::ComparisonKind::BaseToWorktree(base),
+        false,
+    )?;
+    assert_eq!(comparison.before, renamed.as_bytes());
+    assert_eq!(comparison.after, renamed.as_bytes());
+    Ok(())
+}

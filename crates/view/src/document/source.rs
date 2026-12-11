@@ -79,6 +79,13 @@ impl Document {
         }
     }
 
+    pub(crate) fn historical_mut(&mut self) -> Option<&mut HistoricalDocument> {
+        match &mut self.source {
+            DocumentSource::Revision(source) => Some(source),
+            _ => None,
+        }
+    }
+
     pub(crate) fn set_review(&mut self, review: ReviewDocument) {
         assert!(self.path().is_none(), "review documents must be pathless");
         self.source = DocumentSource::Review(Box::new(review));

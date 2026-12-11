@@ -869,6 +869,7 @@ async fn changed_files_preserve_repository_discovery_errors() {
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
     DiffProviderRegistry::default().for_each_file_status(
         ChangedFileScope::Directory(directory.path().to_owned()),
+        crate::ReviewBase::Head,
         false,
         move |_, result| {
             sender.send(result).unwrap();
@@ -947,6 +948,7 @@ async fn file_status_cancellation_does_not_report_a_provider_failure() {
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
     DiffProviderRegistry::default().for_each_file_status(
         ChangedFileScope::Repository(repository.path().to_owned()),
+        crate::ReviewBase::Head,
         false,
         move |_, result| {
             sender.send(result).unwrap();

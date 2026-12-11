@@ -13,6 +13,7 @@ use event::TaskController;
 use std::{path::PathBuf, sync::Arc, time::Duration};
 use tokio::sync::{broadcast, oneshot, Semaphore};
 use tui::buffer::Buffer;
+use vcs::ReviewBase;
 use view::features::change_review::ReviewContent;
 use view::{
     features::change_review::{ReviewComparison, ReviewRequest, ReviewSnapshot},
@@ -52,6 +53,7 @@ impl FilePreview {
 pub struct ChangeReviewPreview<T> {
     status: fn(&T) -> &vcs::FileStatus,
     workspace: PathBuf,
+    base: ReviewBase,
     comparison: Option<ReviewComparison>,
     task: TaskController,
     worker: Arc<Semaphore>,
@@ -68,10 +70,11 @@ pub struct ChangeReviewPreview<T> {
 }
 
 impl<T> ChangeReviewPreview<T> {
-    pub fn new(workspace: PathBuf, status: fn(&T) -> &vcs::FileStatus) -> Self {
+    pub fn new(workspace: PathBuf, base: ReviewBase, status: fn(&T) -> &vcs::FileStatus) -> Self {
         Self {
             status,
             workspace,
+            base,
             comparison: None,
             task: TaskController::new(),
             worker: Arc::new(Semaphore::new(1)),
@@ -88,17 +91,23 @@ impl<T> ChangeReviewPreview<T> {
         }
     }
 
+    /// Whether staged, unstaged and buffer versions can be cycled.
+    fn layered(&self, status: &vcs::FileStatus) -> bool {
+        // Unmerged entries have stages 1/2/3, not the stage-zero index entry
+        // required by staged/unstaged comparisons. Another base has no index layers.
+        self.base == ReviewBase::Head
+            && !matches!(status.unstaged, Some(vcs::FileChange::Conflict { .. }))
+    }
+
     fn comparison_for(&self, editor: &view::Editor, status: &vcs::FileStatus) -> ReviewComparison {
         let buffer = editor
             .document_by_path(status.path())
             .is_some_and(|doc| doc.is_modified() && !doc.is_binary());
-        // Unmerged entries have stages 1/2/3, not the stage-zero index entry
-        // required by staged/unstaged comparisons. Preview the pending result.
-        if matches!(status.unstaged, Some(vcs::FileChange::Conflict { .. })) {
+        if !self.layered(status) {
             return if buffer {
-                ReviewComparison::Head
+                ReviewComparison::Base(self.base)
             } else {
-                ReviewComparison::HeadToWorktree
+                ReviewComparison::BaseToWorktree(self.base)
             };
         }
         match self.comparison {
@@ -126,10 +135,11 @@ impl<T> PickerPreview<T> for ChangeReviewPreview<T> {
         self.stop();
     }
     fn open_on_accept(&self, item: &T) -> bool {
-        matches!(
-            (self.status)(item).change(),
-            vcs::FileChange::Deleted { .. }
-        )
+        self.base != ReviewBase::Head
+            || matches!(
+                (self.status)(item).change(),
+                vcs::FileChange::Deleted { .. }
+            )
     }
 
     fn close_on_open(&self) -> bool {
@@ -329,14 +339,14 @@ impl<T> PickerPreview<T> for ChangeReviewPreview<T> {
                     .replace("<A-p>", "A-p")
                     .replace("<A-n>", "A-n")
             };
-            let versions = if matches!(status.unstaged, Some(vcs::FileChange::Conflict { .. })) {
-                String::new()
-            } else {
+            let versions = if self.layered(status) {
                 format!(
                     " · {}/{} versions",
                     hint(PickerAction::PreviewPrevious),
                     hint(PickerAction::PreviewNext),
                 )
+            } else {
+                String::new()
             };
             let help = format!(
                 "{} open diff{} · {}/{} scroll",
@@ -365,7 +375,7 @@ impl<T> PickerPreview<T> for ChangeReviewPreview<T> {
                     return EventResult::Consumed(None);
                 };
                 let status = (self.status)(item);
-                if matches!(status.unstaged, Some(vcs::FileChange::Conflict { .. })) {
+                if !self.layered(status) {
                     return EventResult::Consumed(None);
                 }
                 let current = self.comparison_for(cx.editor, status);

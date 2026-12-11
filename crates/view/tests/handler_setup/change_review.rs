@@ -58,7 +58,7 @@ async fn review_buffers_are_native_documents_with_independent_splits_and_no_file
     f.replace("unsaved\nkeep\n");
     let first_view = f.editor.tree.focus();
     let first = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -126,7 +126,7 @@ async fn review_protection_covers_editing_history_modes_and_forced_writes() -> a
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     f.replace("after\n");
     let id = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -175,7 +175,7 @@ async fn refresh_maps_each_splits_selection_and_does_not_steal_focus() -> anyhow
             .replace("line 25\n", "other\n"),
     );
     let id = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -245,7 +245,7 @@ async fn canceled_or_closed_review_callbacks_cannot_replace_a_newer_document() -
         callback(&mut f.editor);
     }
     let id = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -296,7 +296,7 @@ async fn review_gutters_show_sources_and_navigation_validates_live_text() -> any
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     f.replace("keep\n");
     let id = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -344,7 +344,7 @@ async fn review_refresh_reuses_automatic_emphasis_and_keeps_snapshots() -> anyho
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     f.replace("{\"λ\": 2}\n");
     let id = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -375,6 +375,47 @@ async fn review_refresh_reuses_automatic_emphasis_and_keeps_snapshots() -> anyho
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn reviews_against_a_commit_show_committed_changes_in_the_current_buffer(
+) -> anyhow::Result<()> {
+    use view::features::change_review::ReviewLineKind;
+    let mut f = Fixture::new("base\nkeep\n")?;
+    prepare(&mut f, "base");
+    let path = current_ref!(f.editor).1.path().unwrap().to_owned();
+    std::fs::write(&path, "committed\nkeep\n")?;
+    git(f.dir.path(), &["commit", "-am", "later"]);
+    f.replace("committed\nunsaved\n");
+    let base = vcs::operations::GitRepository::discover(&path)?
+        .review_base("HEAD~1")
+        .await?;
+    let id = f.editor.open_review(
+        review_request(&f, &path, ReviewComparison::Base(base)),
+        Action::Replace,
+        None,
+    );
+    finish_review(&mut f, id).await?;
+    let doc = f.editor.document(id).unwrap();
+    let rows: Vec<_> = doc
+        .review()
+        .unwrap()
+        .review()
+        .lines
+        .iter()
+        .filter(|row| row.kind != ReviewLineKind::Context)
+        .map(|row| (row.kind, row.text.to_string()))
+        .collect();
+    for row in [
+        (ReviewLineKind::Removed, "base"),
+        (ReviewLineKind::Removed, "keep"),
+        (ReviewLineKind::Added, "committed"),
+        (ReviewLineKind::Added, "unsaved"),
+    ] {
+        assert!(rows.contains(&(row.0, row.1.into())), "{row:?} in {rows:?}");
+    }
+    assert!(doc.display_name().contains(&format!("[diff: {base}]")));
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn full_file_head_review_captures_unsaved_text_and_resolves_staged_renames(
 ) -> anyhow::Result<()> {
     let mut f = Fixture::new("committed\nsecond\nthird\nfourth\n")?;
@@ -388,8 +429,13 @@ async fn full_file_head_review_captures_unsaved_text_and_resolves_staged_renames
         staged: None,
         unstaged: Some(FileChange::Modified { path: path.clone() }),
     };
-    let request = ReviewRequest::new(&f.editor, &status, ReviewComparison::Head, f.dir.path())
-        .with_fresh_status();
+    let request = ReviewRequest::new(
+        &f.editor,
+        &status,
+        ReviewComparison::Base(vcs::ReviewBase::Head),
+        f.dir.path(),
+    )
+    .with_fresh_status();
     let mut task = event::TaskController::new();
     let snapshot = Arc::new(request.clone()).run(None, task.restart()).await?;
     assert_eq!(
@@ -704,7 +750,7 @@ async fn review_labels_are_stable_disambiguate_sources_and_number_independent_sn
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     f.replace("after\n");
     let first = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -722,7 +768,7 @@ async fn review_labels_are_stable_disambiguate_sources_and_number_independent_sn
     assert_eq!(
         f.editor.document(first).unwrap().display_metadata().kind,
         DocumentKind::Diff {
-            comparison: ReviewComparison::Head,
+            comparison: ReviewComparison::Base(vcs::ReviewBase::Head),
             instance: 1
         }
     );
@@ -737,7 +783,7 @@ async fn review_labels_are_stable_disambiguate_sources_and_number_independent_sn
     assert!(f.editor.document(first).unwrap().path().is_none());
     assert!(f.editor.document(first).unwrap().uri().is_none());
     let second = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -755,7 +801,7 @@ async fn review_labels_are_stable_disambiguate_sources_and_number_independent_sn
         second_name
     );
     let third = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -792,7 +838,7 @@ async fn review_labels_are_stable_disambiguate_sources_and_number_independent_sn
     std::fs::write(&nested, "other\n")?;
     let other = f.editor.open(&nested, Action::Load)?;
     let review = f.editor.open_review(
-        review_request(&f, &nested, ReviewComparison::Head),
+        review_request(&f, &nested, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -824,7 +870,7 @@ async fn review_motions_preserve_cursors_selection_mode_wrapping_and_jumps() -> 
             .replace("line 30\n", "changed 30\n"),
     );
     let id = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -1030,7 +1076,7 @@ async fn historical_buffer_comparisons_keep_captured_unsaved_text_after_refresh(
         .contains("newer edits"));
     let captured = f.editor.document(id).unwrap().text().clone();
     let other = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::VerticalSplit,
         None,
     );
@@ -1105,6 +1151,59 @@ async fn deleted_historical_rows_open_the_before_version_without_recreating_the_
     assert!(doc.is_content_readonly());
     assert!(!path.exists());
     assert!(f.editor.open_review_source(false, Action::Replace).is_err());
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn reopening_a_historical_version_returns_to_its_buffer() -> anyhow::Result<()> {
+    use view::{document::DocumentKind, features::change_review::HistoricalReviewRequest};
+    let mut f = Fixture::new("first\nsecond\n")?;
+    prepare(&mut f, "initial");
+    let path = current_ref!(f.editor).1.path().unwrap().to_owned();
+    let repo = vcs::operations::GitRepository::discover(&path)?;
+    let commit = repo
+        .history_page(repo.history_cursor(None)?.unwrap())
+        .await?
+        .commits
+        .remove(0);
+    let relative = stdx::path::canonicalize_existing(&path)
+        .strip_prefix(repo.root())?
+        .to_owned();
+    let file = repo
+        .commit_files(&commit, 0)
+        .await?
+        .into_iter()
+        .find(|file| file.path() == relative)
+        .unwrap();
+    let (before, after) = file.endpoints(&commit, 0)?;
+    let request = HistoricalReviewRequest::revisions(&f.editor, repo, before, after)?;
+    let review = f
+        .editor
+        .open_historical_review(request.clone(), Action::Replace);
+    finish_review(&mut f, review).await?;
+    let review_view = f.editor.tree.focus();
+    let revisions = |f: &Fixture| {
+        f.editor
+            .documents()
+            .filter(|doc| doc.display_metadata().kind == DocumentKind::Revision)
+            .count()
+    };
+    f.editor.open_review_source(true, Action::VerticalSplit)?;
+    let source = current_ref!(f.editor).1.id();
+    f.editor.focus(review_view);
+    f.editor.open_review_source(true, Action::Replace)?;
+    assert_eq!(current_ref!(f.editor).1.id(), source);
+    assert_eq!(revisions(&f), 1);
+    assert_eq!(
+        f.editor
+            .open_historical_version(request.clone(), Action::Replace),
+        source
+    );
+    assert_eq!(
+        f.editor.open_historical_version(request, Action::Replace),
+        source
+    );
+    assert_eq!(revisions(&f), 1);
     Ok(())
 }
 
@@ -1288,7 +1387,7 @@ async fn conflict_previews_keep_source_sections_and_explicit_reviews_still_compu
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     let markers = "prefix\n<<<<<<< HEAD\ncurrent\n=======\nincoming\n>>>>>>> topic\n";
     f.replace(markers);
-    let request = review_request(&f, &path, ReviewComparison::Head);
+    let request = review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head));
     let preview = request.clone().with_conflict_preview();
     let snapshot = preview.compute_cached(None)?;
     assert!(
@@ -1303,7 +1402,7 @@ async fn conflict_previews_keep_source_sections_and_explicit_reviews_still_compu
     let explicit = request.compute_cached(Some(snapshot))?;
     assert!(explicit.diff()?.additions > 0);
     f.replace("resolved\n");
-    let resolved = review_request(&f, &path, ReviewComparison::Head)
+    let resolved = review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head))
         .with_conflict_preview()
         .compute_cached(None)?;
     assert!(matches!(resolved.content, ReviewContent::Diff(_)));
@@ -1387,7 +1486,7 @@ async fn closing_live_reviews_releases_the_last_recursive_root_owner() -> anyhow
     f.configure(|config| config.files.watch.enable = true);
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     let first = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::VerticalSplit,
         None,
     );

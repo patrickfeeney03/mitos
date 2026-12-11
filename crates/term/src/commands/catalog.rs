@@ -1508,7 +1508,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "vcs-diff",
         aliases: &[],
-        doc: "Review the current file. Choose head (all changes), staged (next commit), unstaged (saved changes), or buffer (unstaged and unsaved changes).",
+        doc: "Review the current file. Choose head (all changes), staged (next commit), unstaged (saved changes), buffer (unstaged and unsaved changes), or a branch or commit (all changes since it meets HEAD).",
         action: CommandAction::Committed(super::vcs::typed::diff),
         args: CommandArgs::new(&[], &[completers::diff_comparison]),
     },
@@ -1557,16 +1557,16 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "vcs-changes",
         aliases: &[],
-        doc: "Browse changed files in the workspace.",
+        doc: "Browse changed files in the workspace. Give a branch or commit to list every file changed since it meets HEAD.",
         action: CommandAction::Committed(super::vcs::typed::changed_files),
-        args: CommandArgs::new(&[], &[]),
+        args: CommandArgs::new(&[], &[completers::revision]),
     },
     TypableCommand {
         name: "vcs-repository-changes",
         aliases: &[],
-        doc: "Browse changed files throughout the current repository.",
+        doc: "Browse changed files throughout the current repository. Give a branch or commit to list every file changed since it meets HEAD.",
         action: CommandAction::Committed(super::vcs::typed::repository_changes),
-        args: CommandArgs::new(&[], &[]),
+        args: CommandArgs::new(&[], &[completers::revision]),
     },
     TypableCommand {
         name: "vcs-stashes",

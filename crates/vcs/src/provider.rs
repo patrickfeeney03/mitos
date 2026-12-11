@@ -2,6 +2,7 @@
 
 use crate::{
     ChangedFileScope, Comparison, ComparisonKind, DocumentVcs, FileStatus, RepositoryWatches,
+    ReviewBase,
 };
 use anyhow::Result;
 #[cfg(test)]
@@ -66,12 +67,18 @@ impl DiffProvider {
     pub(super) fn for_each_file_status(
         &self,
         _scope: &ChangedFileScope,
+        _base: ReviewBase,
         _trust_full: bool,
         _f: impl Fn(&Path, Result<FileStatus>) -> bool,
     ) -> Result<()> {
         match *self {
             #[cfg(feature = "git")]
-            Self::Git => crate::git::for_each_file_status(_scope, _trust_full, _f),
+            Self::Git => match _base {
+                ReviewBase::Head => crate::git::for_each_file_status(_scope, _trust_full, _f),
+                ReviewBase::Commit(base) => {
+                    crate::git::for_each_file_status_since(_scope, base, _trust_full, _f)
+                }
+            },
             #[cfg(feature = "jj")]
             Self::Jj(_) => anyhow::bail!("Changed-file enumeration requires Git"),
             #[cfg(test)]
@@ -153,6 +160,7 @@ impl DiffProvider {
         let result = std::cell::RefCell::new(None);
         self.for_each_file_status(
             &ChangedFileScope::Repository(directory.into()),
+            ReviewBase::Head,
             trust_full,
             |_, status| match status {
                 Ok(status) if status.path() == path => {

@@ -467,15 +467,37 @@ pub mod completers {
         CompletionResult::Immediate(Vec::new())
     }
 
-    pub fn diff_comparison(_editor: &Editor, input: &str) -> CompletionResult {
-        fuzzy_match(
-            input,
-            ["head", "staged", "unstaged", "buffer"],
-            MatchKind::Text,
-        )
-        .into_iter()
-        .map(|(name, _)| ((0..), Span::raw(name)))
-        .collect()
+    pub fn diff_comparison(editor: &Editor, input: &str) -> CompletionResult {
+        revisions(editor, input, &["head", "staged", "unstaged", "buffer"])
+    }
+
+    pub fn revision(editor: &Editor, input: &str) -> CompletionResult {
+        revisions(editor, input, &[])
+    }
+
+    /// Complete fixed names, then the current repository's local and remote branches.
+    fn revisions(editor: &Editor, input: &str, fixed: &'static [&'static str]) -> CompletionResult {
+        let (_, doc) = view::current_ref!(editor);
+        let path = doc
+            .path()
+            .map_or_else(stdx::env::current_working_dir, ToOwned::to_owned);
+        let input = input.to_owned();
+        deferred(move |_| {
+            #[cfg(feature = "git")]
+            let branches = vcs::operations::GitRepository::discover(&path)
+                .and_then(|repo| repo.branch_names())
+                .unwrap_or_default();
+            #[cfg(not(feature = "git"))]
+            let branches = {
+                let _ = path;
+                Vec::<String>::new()
+            };
+            let names = fixed.iter().map(|name| name.to_string()).chain(branches);
+            fuzzy_match(&input, names, MatchKind::Text)
+                .into_iter()
+                .map(|(name, _)| ((0..), Span::raw(name)))
+                .collect()
+        })
     }
 
     pub fn buffer(editor: &Editor, input: &str) -> CompletionResult {

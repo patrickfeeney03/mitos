@@ -87,6 +87,13 @@ For deleted files, `Enter` opens a review. `Alt-o` also works when the preview i
 hidden. After opening a file or diff, `Space '` restores the picker.
 Use `Ctrl-v` to open the selected file to the right or `Ctrl-s` to open it below.
 
+To list every file changed since a branch or commit, pass it to the command, for
+example `:vcs-changes main` or `:vcs-repository-changes origin/main`. The list
+compares with the commit where that revision meets `HEAD`, like `git diff main...`.
+It includes committed, staged, unstaged, and untracked changes in one **change**
+column. The preview, `Enter`, and `Alt-o` show the review against that commit.
+Staged and unstaged versions, and the stage and unstage actions, are not offered.
+
 Results refresh as files change, keeping the query and selected file. Remap these
 controls under `[keys.git-picker]`; shared navigation uses `[keys.picker]`.
 See [Component keys](./remapping.md#component-keys).
@@ -102,8 +109,16 @@ Choose another comparison with:
 | `:vcs-diff staged` | `HEAD` against the staged version |
 | `:vcs-diff unstaged` | Staged version against the file on disk |
 | `:vcs-diff buffer` | Staged version against the current buffer |
+| `:vcs-diff main` | Where `main` meets `HEAD` against the current buffer |
 
-These comparisons also work before the repository's first commit. For deleted
+Any other argument names a branch, tag, or commit, such as `origin/main` or
+`HEAD~3`. The review starts from the commit where that revision meets `HEAD`,
+like `git diff main...`, so it shows your commits since then and your uncommitted
+changes. Branch and commit comparisons require Git. To review every file changed
+since then, see [Changed files](#changed-files).
+
+The `HEAD`, staged, unstaged, and buffer comparisons also work before the
+repository's first commit. For deleted
 files, open the review from the changed-file picker.
 
 For conflicted files, use `:vcs-diff` to compare with `HEAD`. Save and stage the

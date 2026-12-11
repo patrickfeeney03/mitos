@@ -8,14 +8,35 @@ use crate::FileStatus;
 
 pub use text_diff::MAX_REVIEW_BYTES;
 
+/// The commit whose files a review shows as the "before" side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ReviewBase {
+    /// HEAD as status sees it, which for Jujutsu is the working-copy parent.
+    #[default]
+    Head,
+    /// A pinned commit, usually where a branch meets HEAD.
+    #[cfg(feature = "git")]
+    Commit(gix::ObjectId),
+}
+
+impl std::fmt::Display for ReviewBase {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Head => f.write_str("HEAD"),
+            #[cfg(feature = "git")]
+            Self::Commit(id) => write!(f, "{}", id.to_hex_with_len(12)),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ComparisonKind {
     Staged,
     Unstaged,
-    /// Read only HEAD, for comparisons against an editor snapshot.
-    Head,
-    /// Compare HEAD with the working file when no editor snapshot is open.
-    HeadToWorktree,
+    /// Read only the base, for comparisons against an editor snapshot.
+    Base(ReviewBase),
+    /// Compare the base with the working file when no editor snapshot is open.
+    BaseToWorktree(ReviewBase),
     /// Read only the index, for comparisons against an editor snapshot.
     Index,
 }
@@ -52,18 +73,18 @@ pub(crate) fn read_git_comparison(
         Ok(gix::path::into_bstr(path.strip_prefix(root)?)?.into_owned())
     };
     let read_object = |id, mode, path: &Path| read_blob(&repo, id, mode, path.strip_prefix(root)?);
-    let read_head = |path: &Path| -> Result<Vec<u8>> {
-        if repo.head()?.is_unborn() {
-            return Ok(Vec::new());
-        }
-        let tree = repo.find_tree(crate::git::staged_base_tree(&repo)?)?;
-        let Some(entry) = tree.lookup_entry_by_path(path.strip_prefix(root)?)? else {
+    let read_base = |base: ReviewBase, path: &Path| -> Result<Vec<u8>> {
+        let relative = crate::git::base_path(&repo, base, path.strip_prefix(root)?)?;
+        let Some(entry) = crate::git::base_tree(&repo, base)?.lookup_entry_by_path(&relative)?
+        else {
             return Ok(Vec::new());
         };
-        read_object(entry.object_id(), entry.mode().kind(), path)
+        read_blob(&repo, entry.object_id(), entry.mode().kind(), &relative)
     };
-    if !matches!(kind, ComparisonKind::Head | ComparisonKind::HeadToWorktree)
-        && matches!(status.unstaged, Some(FileChange::Conflict { .. }))
+    if !matches!(
+        kind,
+        ComparisonKind::Base(_) | ComparisonKind::BaseToWorktree(_)
+    ) && matches!(status.unstaged, Some(FileChange::Conflict { .. }))
     {
         bail!("Unmerged file: resolve conflicts in the working file before reviewing against the index");
     }
@@ -110,15 +131,15 @@ pub(crate) fn read_git_comparison(
         })
     };
     let (before, after) = match kind {
-        ComparisonKind::Head | ComparisonKind::HeadToWorktree => {
+        ComparisonKind::Base(base) | ComparisonKind::BaseToWorktree(base) => {
             let original = status
                 .staged
                 .as_ref()
                 .or(status.unstaged.as_ref())
                 .map_or(path, source);
             (
-                read_head(original)?,
-                if kind == ComparisonKind::HeadToWorktree {
+                read_base(base, original)?,
+                if matches!(kind, ComparisonKind::BaseToWorktree(_)) {
                     read_worktree()?
                 } else {
                     Vec::new()
@@ -132,7 +153,7 @@ pub(crate) fn read_git_comparison(
         ComparisonKind::Staged => {
             let path = status.staged.as_ref().map_or(path, FileChange::path);
             let original = status.staged.as_ref().map_or(path, source);
-            (read_head(original)?, read_index(path)?)
+            (read_base(ReviewBase::Head, original)?, read_index(path)?)
         }
         ComparisonKind::Unstaged => {
             let original = status.unstaged.as_ref().map_or(path, source);
@@ -299,7 +320,8 @@ mod tests {
         let unstaged = read_git_comparison(&status, ComparisonKind::Unstaged, false).unwrap();
         assert_eq!(unstaged.before, staged.after);
         assert_eq!(unstaged.after, b"one\r\nedited\r\nthree\r\n");
-        let head = read_git_comparison(&status, ComparisonKind::Head, false).unwrap();
+        let head =
+            read_git_comparison(&status, ComparisonKind::Base(ReviewBase::Head), false).unwrap();
         assert_eq!(head.before, staged.before);
     }
 
@@ -321,7 +343,8 @@ mod tests {
             assert_eq!(comparison.before, b"one\ntwo\nthree\n");
             assert_eq!(comparison.before, comparison.after);
         }
-        let head = read_git_comparison(status, ComparisonKind::Head, false).unwrap();
+        let head =
+            read_git_comparison(status, ComparisonKind::Base(ReviewBase::Head), false).unwrap();
         assert_eq!(head.before, b"one\ntwo\nthree\n");
     }
 
@@ -335,12 +358,21 @@ mod tests {
         exec_git_cmd(&["add", "file.txt"], repo.path());
         std::fs::write(&path, "working\n").unwrap();
         let status = statuses(repo.path()).pop().unwrap();
-        let comparison =
-            read_git_comparison(&status, ComparisonKind::HeadToWorktree, false).unwrap();
+        let comparison = read_git_comparison(
+            &status,
+            ComparisonKind::BaseToWorktree(ReviewBase::Head),
+            false,
+        )
+        .unwrap();
         assert_eq!(comparison.before, b"committed\n");
         assert_eq!(comparison.after, b"working\n");
         std::fs::remove_file(&path).unwrap();
-        let deleted = read_git_comparison(&status, ComparisonKind::HeadToWorktree, false).unwrap();
+        let deleted = read_git_comparison(
+            &status,
+            ComparisonKind::BaseToWorktree(ReviewBase::Head),
+            false,
+        )
+        .unwrap();
         assert_eq!(deleted.before, b"committed\n");
         assert!(deleted.after.is_empty());
         let conflict = FileStatus {
@@ -348,8 +380,12 @@ mod tests {
             unstaged: Some(crate::FileChange::Conflict { path: path.clone() }),
         };
         std::fs::write(&path, "resolved\n").unwrap();
-        let comparison =
-            read_git_comparison(&conflict, ComparisonKind::HeadToWorktree, false).unwrap();
+        let comparison = read_git_comparison(
+            &conflict,
+            ComparisonKind::BaseToWorktree(ReviewBase::Head),
+            false,
+        )
+        .unwrap();
         assert_eq!(comparison.after, b"resolved\n");
     }
 

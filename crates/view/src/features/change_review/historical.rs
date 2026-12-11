@@ -226,11 +226,37 @@ impl HistoricalReviewRequest {
         .await
     }
 
-    pub(super) fn source_metadata(&self, before: bool) -> (PathBuf, String) {
-        if before {
+    /// The buffer identity of one side of this comparison.
+    pub(super) fn side(&self, before: bool) -> HistoricalDocument {
+        let (path, label) = if before {
             (self.before_path.clone(), self.before_label.clone())
         } else {
             (self.path.clone(), self.after_label.clone())
+        };
+        let pinned = match &self.input {
+            #[cfg(feature = "git")]
+            Input::Revisions {
+                before: old,
+                after,
+                buffer,
+                ..
+            } => {
+                if before {
+                    old.is_some()
+                } else {
+                    after.is_some() && buffer.is_none()
+                }
+            }
+            #[cfg(feature = "git")]
+            Input::Stash { .. } => true,
+            Input::Snapshot(_) => false,
+        };
+        HistoricalDocument {
+            path,
+            workspace: self.workspace.clone(),
+            label,
+            pinned,
+            task: event::TaskController::new(),
         }
     }
 
@@ -331,7 +357,9 @@ pub(crate) struct HistoricalDocument {
     pub path: PathBuf,
     pub workspace: PathBuf,
     pub label: String,
-    _task: event::TaskController,
+    /// The label names one immutable file, so path and label alone identify the content.
+    pinned: bool,
+    task: event::TaskController,
 }
 
 impl Editor {
@@ -353,15 +381,38 @@ impl Editor {
         self.new_file_from_document(action, doc)
     }
 
+    /// Find an open buffer of the same version. Labels can repeat, so known text must match;
+    /// without text, only a pinned label identifies the version.
+    fn find_historical(
+        &self,
+        side: &HistoricalDocument,
+        text: Option<&Rope>,
+    ) -> Option<DocumentId> {
+        self.documents()
+            .find(|doc| {
+                doc.historical().is_some_and(|open| {
+                    open.path == side.path
+                        && open.label == side.label
+                        && match text {
+                            Some(text) => doc.text() == text,
+                            None => open.pinned && side.pinned,
+                        }
+                })
+            })
+            .map(Document::id)
+    }
+
     pub(super) fn open_historical_source(
         &mut self,
-        path: PathBuf,
-        workspace: PathBuf,
-        label: String,
+        side: HistoricalDocument,
         source: Arc<ReviewSource>,
         action: Action,
         before: bool,
     ) -> DocumentId {
+        if let Some(id) = self.find_historical(&side, Some(source.text(before))) {
+            self.switch(id, action);
+            return id;
+        }
         let mut doc = Document::from(
             source.text(before).clone(),
             None,
@@ -369,12 +420,7 @@ impl Editor {
             source.loader(),
         );
         // Syntax was prepared off-thread for this exact snapshot. It carries no filesystem/LSP identity.
-        doc.set_historical(HistoricalDocument {
-            path,
-            workspace,
-            label,
-            _task: event::TaskController::new(),
-        });
+        doc.set_historical(side);
         let id = self.new_file_from_document(action, doc);
         source.initialize_document(self.document_mut(id).unwrap(), before);
         self.events()
@@ -395,21 +441,19 @@ impl Editor {
         request: HistoricalReviewRequest,
         action: Action,
     ) -> DocumentId {
-        let (path, label) = request.source_metadata(false);
+        let mut side = request.side(false);
+        if let Some(id) = self.find_historical(&side, None) {
+            self.switch(id, action);
+            return id;
+        }
         let mut doc = Document::from(
             Rope::from("Loading historical version…\n"),
             None,
             self.config.clone(),
             self.syn_loader.load_full(),
         );
-        let mut task = event::TaskController::new();
-        let cancel = task.restart();
-        doc.set_historical(HistoricalDocument {
-            path,
-            workspace: request.workspace.clone(),
-            label,
-            _task: task,
-        });
+        let cancel = side.task.restart();
+        doc.set_historical(side);
         let id = self.new_file_from_document(action, doc);
         self.events()
             .clone()
@@ -457,6 +501,10 @@ impl Editor {
                     let (source, transaction) = match result {
                         Ok((source, transaction)) => (Some(source), transaction),
                         Err(error) => {
+                            // An error message is not the version, so reopening it loads again.
+                            if let Some(source) = doc.historical_mut() {
+                                source.pinned = false;
+                            }
                             let text = format!("Cannot open historical version: {error}\n");
                             (
                                 None,
@@ -494,7 +542,8 @@ mod source_tests {
             path: path.clone(),
             workspace: directory.path().to_owned(),
             label: "abc123".into(),
-            _task: event::TaskController::new(),
+            pinned: false,
+            task: event::TaskController::new(),
         });
         let loader = language::syntax::Loader::new(
             toml::from_str(

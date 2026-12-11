@@ -4,7 +4,7 @@ use crate::{
     commands::{context::Context, navigation::push_jump},
     ui::{overlay::overlaid, Picker, PickerColumn},
 };
-use ::vcs::{FileChange, FileStatus, Hunk};
+use ::vcs::{FileChange, FileStatus, Hunk, ReviewBase};
 use editor_core::{movement::Direction, Range, RopeSlice, Selection};
 use std::{error::Error, path::Path};
 use stdx::rope::RopeExt as _;
@@ -67,7 +67,7 @@ pub(super) fn show_change(cx: &mut Context) {
 pub(super) fn diff(cx: &mut Context) {
     if let Err(error) = request_diff(
         cx.editor,
-        view::features::change_review::ReviewComparison::Head,
+        view::features::change_review::ReviewComparison::Base(ReviewBase::Head),
     ) {
         cx.editor.set_error(|| error.to_string());
     }
@@ -222,17 +222,19 @@ pub(super) fn toggle_blame_gutter(cx: &mut Context) {
 }
 
 pub(super) fn changed_file_picker(cx: &mut Context) {
-    changed_file_picker_for_scope(
-        cx,
-        vcs::ChangedFileScope::Directory(workspace::ResolvedWorkspace::current().into_root()),
-    );
+    changed_file_picker_for_scope(cx, workspace_scope(), ReviewBase::Head);
 }
 
 pub(super) fn changed_file_picker_in_repository(cx: &mut Context) {
-    changed_file_picker_for_scope(
-        cx,
-        vcs::ChangedFileScope::Repository(stdx::env::current_working_dir()),
-    );
+    changed_file_picker_for_scope(cx, repository_scope(), ReviewBase::Head);
+}
+
+fn workspace_scope() -> vcs::ChangedFileScope {
+    vcs::ChangedFileScope::Directory(workspace::ResolvedWorkspace::current().into_root())
+}
+
+fn repository_scope() -> vcs::ChangedFileScope {
+    vcs::ChangedFileScope::Repository(stdx::env::current_working_dir())
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -265,6 +267,7 @@ fn display_path(change: &FileChange, worktree_root: &Path) -> String {
 fn refresh_changed_files(
     providers: vcs::DiffProviderRegistry,
     scope: vcs::ChangedFileScope,
+    base: ReviewBase,
     trust_full: bool,
     display_root: Option<std::path::PathBuf>,
     cancel: event::TaskHandle,
@@ -272,7 +275,7 @@ fn refresh_changed_files(
     Box::pin(async move {
         let (tx, mut results) = tokio::sync::mpsc::unbounded_channel();
         drop(
-            providers.for_each_file_status(scope, trust_full, move |root, change| {
+            providers.for_each_file_status(scope, base, trust_full, move |root, change| {
                 if cancel.is_canceled() {
                     return false;
                 }
@@ -297,9 +300,10 @@ fn refresh_changed_files(
     })
 }
 
-fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope) {
+fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope, base: ReviewBase) {
     pub struct FileChangeData {
         scope: vcs::ChangedFileScope,
+        base: ReviewBase,
         workspace_root: std::path::PathBuf,
         display_root: Option<std::path::PathBuf>,
         icons: bool,
@@ -352,6 +356,9 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope)
     fn unstaged_column<'a>(entry: &'a ChangedFileEntry, data: &FileChangeData) -> Cell<'a> {
         change_cell(entry.status.unstaged.as_ref(), data)
     }
+    fn change_column<'a>(entry: &'a ChangedFileEntry, data: &FileChangeData) -> Cell<'a> {
+        change_cell(Some(entry.status.change()), data)
+    }
 
     fn staged_prefix<'a>(
         entry: &'a ChangedFileEntry,
@@ -364,6 +371,12 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope)
         data: &'a FileChangeData,
     ) -> Option<Span<'a>> {
         change_prefix(entry.status.unstaged.as_ref(), data)
+    }
+    fn change_prefix_column<'a>(
+        entry: &'a ChangedFileEntry,
+        data: &'a FileChangeData,
+    ) -> Option<Span<'a>> {
+        change_prefix(Some(entry.status.change()), data)
     }
 
     fn path_column<'a>(entry: &'a ChangedFileEntry, data: &FileChangeData) -> Cell<'a> {
@@ -388,19 +401,31 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope)
     let deleted = cx.editor.theme.get("diff.minus");
     let renamed = cx.editor.theme.get("diff.delta.moved");
 
-    let columns = [
-        PickerColumn::new("staged", staged_column).with_prefix(staged_prefix),
-        PickerColumn::new("unstaged", unstaged_column).with_prefix(unstaged_prefix),
-        PickerColumn::new("path", path_column),
-    ];
+    // Changes since another base are one step from that base, with no index layers.
+    let mut columns = if base == ReviewBase::Head {
+        vec![
+            PickerColumn::new("staged", staged_column).with_prefix(staged_prefix),
+            PickerColumn::new("unstaged", unstaged_column).with_prefix(unstaged_prefix),
+        ]
+    } else {
+        vec![PickerColumn::new("change", change_column).with_prefix(change_prefix_column)]
+    };
+    let path = columns.len();
+    columns.push(PickerColumn::new("path", path_column));
+    let title = if base == ReviewBase::Head {
+        "Changed Files".to_owned()
+    } else {
+        format!("Changed Since {base}")
+    };
 
     let picker = Picker::new(
         cx.editor.redraw().clone(),
         columns,
-        2, // path
+        path,
         [],
         FileChangeData {
             scope: scope.clone(),
+            base,
             workspace_root: workspace_root.clone(),
             display_root: display_root.clone(),
             icons: cx.editor.config().icons,
@@ -425,10 +450,11 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope)
             }
         },
     )
-    .with_title("Changed Files")
+    .with_title(title)
     .with_preview(|_editor, entry| Some((entry.status.path().into(), None)))
     .with_custom_preview(crate::ui::change_review::ChangeReviewPreview::new(
         workspace_root.clone(),
+        base,
         |entry: &ChangedFileEntry| &entry.status,
     ))
     .with_file_updates(
@@ -442,6 +468,7 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope)
             refresh_changed_files(
                 editor.diff_providers.clone(),
                 data.scope.clone(),
+                data.base,
                 trust_full,
                 data.display_root.clone(),
                 cancel,
@@ -454,8 +481,9 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope)
         },
     )
     .with_item_key(|entry| entry.status.path().to_path_buf());
+    // Stage and unstage act on index layers, which a list against another base does not show.
     #[cfg(feature = "git")]
-    let picker = {
+    let picker = if base == ReviewBase::Head {
         let action_scope = scope.clone();
         let action_workspace = workspace_root.clone();
         picker
@@ -474,6 +502,8 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope)
                     )
                 },
             )
+    } else {
+        picker.with_refresh_generation(cx.editor, actions::generation)
     };
     let injector = picker.injector();
 
@@ -486,6 +516,7 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope)
     let completion = injector.clone();
     let load = cx.editor.diff_providers.clone().for_each_file_status(
         scope,
+        base,
         trust_full,
         move |worktree_root, change| match change {
             Ok(change) => injector
@@ -681,16 +712,74 @@ pub(super) mod typed {
 
     pub(in crate::commands) fn changed_files(
         cx: &mut compositor::Context,
-        _args: Args,
+        args: Args,
     ) -> anyhow::Result<()> {
-        run_command(cx, super::changed_file_picker)
+        open_changes(cx, args, super::workspace_scope())
     }
 
     pub(in crate::commands) fn repository_changes(
         cx: &mut compositor::Context,
-        _args: Args,
+        args: Args,
     ) -> anyhow::Result<()> {
-        run_command(cx, super::changed_file_picker_in_repository)
+        open_changes(cx, args, super::repository_scope())
+    }
+
+    fn open_changes(
+        cx: &mut compositor::Context,
+        args: Args,
+        scope: vcs::ChangedFileScope,
+    ) -> anyhow::Result<()> {
+        let path = scope.path().to_owned();
+        with_review_base(cx, args.first(), path, move |compositor, cx, base| {
+            let mut command_cx = super::Context::from_ui(cx);
+            super::changed_file_picker_for_scope(&mut command_cx, scope, base);
+            for callback in command_cx.callback {
+                callback(compositor, cx);
+            }
+        })
+    }
+
+    /// Continue with the base a revision names, resolved off the UI thread; no revision is HEAD.
+    fn with_review_base(
+        cx: &mut compositor::Context,
+        revision: Option<&str>,
+        path: std::path::PathBuf,
+        then: impl FnOnce(&mut compositor::Compositor, &mut compositor::Context, vcs::ReviewBase)
+            + Send
+            + 'static,
+    ) -> anyhow::Result<()> {
+        let Some(revision) = revision else {
+            cx.jobs
+                .sender()
+                .enqueue(crate::job::Callback::ui(move |compositor, cx| {
+                    then(compositor, cx, vcs::ReviewBase::Head)
+                }));
+            return Ok(());
+        };
+        #[cfg(feature = "git")]
+        {
+            let revision = revision.to_owned();
+            cx.jobs.callback(async move {
+                let base = async {
+                    let repo = tokio::task::spawn_blocking(move || {
+                        vcs::operations::GitRepository::discover(&path)
+                    })
+                    .await??;
+                    repo.review_base(&revision).await
+                }
+                .await;
+                Ok(crate::job::Callback::ui(move |compositor, cx| match base {
+                    Ok(base) => then(compositor, cx, base),
+                    Err(error) => cx.editor.set_error(|| error.to_string()),
+                }))
+            });
+            Ok(())
+        }
+        #[cfg(not(feature = "git"))]
+        {
+            let _ = (revision, path, then);
+            bail!("No Git support included in this build")
+        }
     }
 
     pub(in crate::commands) fn stashes(
@@ -767,11 +856,23 @@ pub(super) mod typed {
     ) -> anyhow::Result<()> {
         use view::features::change_review::ReviewComparison;
         let comparison = match args.first() {
-            None | Some("head") => ReviewComparison::Head,
+            None | Some("head") => ReviewComparison::Base(vcs::ReviewBase::Head),
             Some("staged") => ReviewComparison::Staged,
             Some("unstaged") => ReviewComparison::Unstaged,
             Some("buffer") => ReviewComparison::Buffer,
-            Some(_) => bail!("Expected head, staged, unstaged, or buffer"),
+            revision => {
+                let (_, doc) = view::current_ref!(cx.editor);
+                let path = doc
+                    .path()
+                    .or_else(|| doc.review().map(|review| review.path()))
+                    .map_or_else(stdx::env::current_working_dir, ToOwned::to_owned);
+                return with_review_base(cx, revision, path, |_, cx, base| {
+                    if let Err(error) = super::request_diff(cx.editor, ReviewComparison::Base(base))
+                    {
+                        cx.editor.set_error(|| error.to_string());
+                    }
+                });
+            }
         };
         super::request_diff(cx.editor, comparison)
     }
@@ -905,6 +1006,7 @@ mod file_refresh_tests {
         let entries = refresh_changed_files(
             vcs::DiffProviderRegistry::default(),
             scope.clone(),
+            ReviewBase::Head,
             false,
             None,
             task.restart(),
@@ -918,6 +1020,7 @@ mod file_refresh_tests {
         let entries = refresh_changed_files(
             vcs::DiffProviderRegistry::default(),
             scope.clone(),
+            ReviewBase::Head,
             false,
             None,
             task.restart(),
@@ -932,6 +1035,7 @@ mod file_refresh_tests {
         assert!(refresh_changed_files(
             vcs::DiffProviderRegistry::default(),
             scope,
+            ReviewBase::Head,
             false,
             None,
             task.restart()
