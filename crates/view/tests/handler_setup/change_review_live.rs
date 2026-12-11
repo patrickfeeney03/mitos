@@ -20,7 +20,7 @@ async fn live_reviews_follow_buffer_edits_in_background_and_keep_other_layers() 
     let source = current_ref!(f.editor).1.id();
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     let head = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::VerticalSplit,
         None,
     );
@@ -181,7 +181,7 @@ async fn live_buffer_reviews_follow_closing_and_reopening_the_source() -> anyhow
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     f.replace("unsaved\n");
     let head = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );
@@ -312,7 +312,7 @@ async fn native_events_refresh_live_reviews_after_the_source_buffer_closes() -> 
     })
     .await?;
     let working = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::VerticalSplit,
         None,
     );
@@ -334,7 +334,7 @@ async fn edits_during_initial_loading_retry_without_manual_refresh() -> anyhow::
     let source = current_ref!(f.editor).1.id();
     let path = current_ref!(f.editor).1.path().unwrap().to_owned();
     let id = f.editor.open_review(
-        review_request(&f, &path, ReviewComparison::Head),
+        review_request(&f, &path, ReviewComparison::Base(vcs::ReviewBase::Head)),
         Action::Replace,
         None,
     );

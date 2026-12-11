@@ -102,6 +102,46 @@ pub struct HistoryPage {
 }
 
 impl GitRepository {
+    /// Resolve a branch, tag or commit to where it meets HEAD, like `git diff <revision>...`.
+    pub async fn review_base(&self, revision: &str) -> Result<crate::ReviewBase> {
+        let repository = self.clone();
+        let revision = revision.to_owned();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(15),
+            tokio::task::spawn_blocking(move || {
+                let repo = repository.open_read(false)?;
+                let commit = repo
+                    .rev_parse_single(revision.as_str())
+                    .ok()
+                    .and_then(|id| id.object().ok()?.peel_to_commit().ok())
+                    .with_context(|| format!("No branch or commit named {revision}"))?;
+                let head = repo.head_id().ok();
+                let base = head
+                    .map(|head| repo.merge_base(commit.id, head))
+                    .transpose()?
+                    .flatten()
+                    .with_context(|| format!("{revision} shares no history with HEAD"))?;
+                Ok(crate::ReviewBase::Commit(base.detach()))
+            }),
+        )
+        .await
+        .context("Git revision lookup timed out")?
+        .context("Git revision worker stopped")?
+    }
+
+    /// Local and remote branch names, for completing a revision.
+    pub fn branch_names(&self) -> Result<Vec<String>> {
+        let repo = self.open_read(false)?;
+        let references = repo.references()?;
+        let mut names = references
+            .local_branches()?
+            .chain(references.remote_branches()?)
+            .filter_map(|reference| Some(reference.ok()?.name().shorten().to_string()))
+            .collect::<Vec<_>>();
+        names.sort();
+        Ok(names)
+    }
+
     /// Pin HEAD without loading commit objects on the UI thread. Clones and
     /// continuations share one native walk and can retry already published pages.
     pub fn history_cursor(&self, path: Option<&Path>) -> Result<Option<HistoryCursor>> {
@@ -228,7 +268,7 @@ fn validate_path(path: &Path) -> Result<()> {
     Ok(())
 }
 
-mod changes;
+pub(crate) mod changes;
 mod walk;
 
 #[cfg(test)]

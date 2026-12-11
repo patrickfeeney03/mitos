@@ -43,7 +43,7 @@ mod status;
 pub use status::{FileChange, FileStatus};
 
 mod review;
-pub use review::{Comparison, ComparisonKind, MAX_REVIEW_BYTES};
+pub use review::{Comparison, ComparisonKind, ReviewBase, MAX_REVIEW_BYTES};
 
 #[cfg(feature = "git")]
 pub mod operations;
@@ -180,12 +180,13 @@ impl DiffProviderRegistry {
     pub fn for_each_file_status(
         self,
         scope: ChangedFileScope,
+        base: ReviewBase,
         trust_full: bool,
         f: impl Fn(&Path, Result<FileStatus>) -> bool + Send + 'static,
     ) -> tokio::task::JoinHandle<()> {
         tokio::task::spawn_blocking(move || {
             if let Err(error) =
-                self.query(|provider| provider.for_each_file_status(&scope, trust_full, &f))
+                self.query(|provider| provider.for_each_file_status(&scope, base, trust_full, &f))
             {
                 f(scope.path(), Err(error));
             }

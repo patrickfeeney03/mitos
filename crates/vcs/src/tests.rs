@@ -18,7 +18,11 @@ fn decoration_and_review_queries_use_the_first_successful_provider() {
     assert_eq!(&***binary.head_name.unwrap().load(), "first");
     let status = providers.file_status(path, false).unwrap().unwrap();
     let comparison = providers
-        .read_comparison(&status, ComparisonKind::Head, false)
+        .read_comparison(
+            &status,
+            ComparisonKind::Base(crate::ReviewBase::Head),
+            false,
+        )
         .unwrap();
     assert_eq!(comparison.before, b"first");
 }
@@ -36,6 +40,7 @@ async fn statuses(providers: DiffProviderRegistry) -> Vec<Result<FileStatus>> {
     let (sender, mut responses) = tokio::sync::mpsc::unbounded_channel();
     drop(providers.for_each_file_status(
         ChangedFileScope::Repository("repo".into()),
+        crate::ReviewBase::Head,
         false,
         move |root, result| {
             assert_eq!(root, Path::new("repo"));
