@@ -423,7 +423,9 @@ with its query and selection.
 
 Use `Alt-a` to open the file's version at that commit or choose another parent
 of a merge commit. When browsing from an editable file buffer, it also offers a
-comparison with that buffer, including unsaved edits.
+comparison with that buffer, including unsaved edits. Choose **Review changes since
+this commit** to list every file in the repository changed since that commit,
+including uncommitted changes.
 
 File history follows the first parent of a merge: the previous commit on the
 branch that received the merge. Use repository history to see individual commits
@@ -443,7 +445,9 @@ scrollable patch. `Alt-o` opens the combined preview in a read-only buffer.
 Press `Enter` to browse the commit’s changed files. Merges
 compare with their first parent by default; use `Alt-a` to choose another parent.
 `Alt-a` also offers historical versions and comparisons with an open buffer for
-that file.
+that file. Choose **Review changes since this commit** to list every file changed
+since that commit, up to your uncommitted changes, as `:vcs-repository-changes`
+does.
 
 In the commit's file browser, `Enter` opens the file at that commit and `Alt-o`
 opens its diff against the selected parent. For a deletion, `Enter` opens the

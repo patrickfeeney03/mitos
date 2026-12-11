@@ -714,23 +714,24 @@ pub(super) mod typed {
         cx: &mut compositor::Context,
         args: Args,
     ) -> anyhow::Result<()> {
-        open_changes(cx, args, super::workspace_scope())
+        open_changes(cx, args.first(), super::workspace_scope())
     }
 
     pub(in crate::commands) fn repository_changes(
         cx: &mut compositor::Context,
         args: Args,
     ) -> anyhow::Result<()> {
-        open_changes(cx, args, super::repository_scope())
+        open_changes(cx, args.first(), super::repository_scope())
     }
 
-    fn open_changes(
+    /// List the files changed in `scope` since a revision; no revision is HEAD.
+    pub(in crate::commands::vcs) fn open_changes(
         cx: &mut compositor::Context,
-        args: Args,
+        revision: Option<&str>,
         scope: vcs::ChangedFileScope,
     ) -> anyhow::Result<()> {
         let path = scope.path().to_owned();
-        with_review_base(cx, args.first(), path, move |compositor, cx, base| {
+        with_review_base(cx, revision, path, move |compositor, cx, base| {
             let mut command_cx = super::Context::from_ui(cx);
             super::changed_file_picker_for_scope(&mut command_cx, scope, base);
             for callback in command_cx.callback {
