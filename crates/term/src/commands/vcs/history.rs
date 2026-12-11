@@ -235,6 +235,7 @@ fn open_file(
 #[derive(Clone)]
 enum ChoiceKind {
     Review(usize),
+    ChangesSince,
     Version,
     Buffer,
 }
@@ -272,6 +273,10 @@ fn action_picker(
             kind: ChoiceKind::Review(parent),
         });
     }
+    choices.push(Choice {
+        label: "Review changes since this commit".into(),
+        kind: ChoiceKind::ChangesSince,
+    });
     if commit
         .file
         .as_ref()
@@ -312,6 +317,7 @@ fn action_picker(
                             Ok(true)
                         }
                     }
+                    ChoiceKind::ChangesSince => Ok(false),
                     ChoiceKind::Version => {
                         let file = commit.file.as_ref().unwrap();
                         open_file(cx.editor, &data.repo, &commit, file, baseline, action)?;
@@ -349,12 +355,24 @@ fn action_picker(
                     PickerCallbackResult::CloseWithCallback(Box::new(move |compositor, cx| {
                         // Replace the action picker cache with the originating commit browser.
                         compositor.last_picker = compositor.pop();
-                        if files && let ChoiceKind::Review(parent) = kind {
-                            let path = commit.file.as_ref().map(|file| file.path().to_owned());
-                            let browser = compositor.last_picker.take();
-                            compositor.push(Box::new(overlaid(files_picker(
-                                cx.editor, data, commit, parent, path, browser,
-                            ))));
+                        match kind {
+                            ChoiceKind::Review(parent) if files => {
+                                let path = commit.file.as_ref().map(|file| file.path().to_owned());
+                                let browser = compositor.last_picker.take();
+                                compositor.push(Box::new(overlaid(files_picker(
+                                    cx.editor, data, commit, parent, path, browser,
+                                ))));
+                            }
+                            ChoiceKind::ChangesSince => {
+                                if let Err(error) = super::typed::open_changes(
+                                    cx,
+                                    Some(commit.id.as_str()),
+                                    super::repository_scope(),
+                                ) {
+                                    cx.editor.set_error(|| error.to_string());
+                                }
+                            }
+                            _ => {}
                         }
                     }))
                 }
