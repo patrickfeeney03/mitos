@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- Write review notes on lines in files and diffs with `Space g n`, then copy them all with `:vcs-notes-yank` or pipe them to a shell command with `:vcs-notes-send`, for example to hand a review to a coding agent. [Review notes](https://mitos.computer/docs/version-control.html#review-notes)
+
 ## [0.3.0](https://github.com/mitos-editor/mitos/compare/v0.2.1...v0.3.0) - 2026-12-05
 
 ### Highlights

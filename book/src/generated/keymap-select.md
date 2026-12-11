@@ -344,6 +344,8 @@
 | `` <space>gi `` | Show hunk diff | `` vcs_show_change `` |
 | `` <space>gt `` | Toggle inline blame | `` vcs_toggle_inline_blame `` |
 | `` <space>gS `` | Browse stashes | `` vcs_stash_picker `` |
+| `` <space>gn `` | Write a review note on the selected lines | `` vcs_note `` |
+| `` <space>gN `` | Browse review notes | `` vcs_notes_picker `` |
 
 #### `` <space>x `` — Debug
 
