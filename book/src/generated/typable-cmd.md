@@ -124,15 +124,15 @@
 | `:vcs-pull` | Download changes and move the current branch forward without creating a merge commit. Optionally give a remote name. |
 | `:vcs-push` | Upload commits from the current branch. Optionally give a remote name. |
 | `:vcs-show-change` | Inspect the current change against HEAD, including deleted lines and unsaved edits. |
-| `:vcs-diff` | Review the current file. Choose head (all changes), staged (next commit), unstaged (saved changes), or buffer (unstaged and unsaved changes). |
+| `:vcs-diff` | Review the current file. Choose head (all changes), staged (next commit), unstaged (saved changes), buffer (unstaged and unsaved changes), or a branch or commit (all changes since it meets HEAD). |
 | `:vcs-history` | Browse repository commits and their files. |
 | `:vcs-file-history` | Browse commits that changed the current file. |
 | `:vcs-diff-refresh` | Reload the current diff. Reviews of past commits keep the versions originally chosen. |
 | `:vcs-diff-open-source` | Open the source at the selected diff line. |
 | `:vcs-diff-open-file` | Open the current file from a diff review. |
 | `:vcs-restore-change` | Restore selected hunks from HEAD in the buffer. Use u to undo; saved files and staged changes stay unchanged. |
-| `:vcs-changes` | Browse changed files in the workspace. |
-| `:vcs-repository-changes` | Browse changed files throughout the current repository. |
+| `:vcs-changes` | Browse changed files in the workspace. Give a branch or commit to list every file changed since it meets HEAD. |
+| `:vcs-repository-changes` | Browse changed files throughout the current repository. Give a branch or commit to list every file changed since it meets HEAD. |
 | `:vcs-stashes` | Browse Git stashes in the current repository. |
 | `:vcs-toggle-inline-blame` | Show or hide inline Git blame. |
 | `:clear-register` | Clear given register. If no argument is provided, clear all registers. |

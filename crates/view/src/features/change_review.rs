@@ -5,8 +5,8 @@ use editor_core::{
     encoding::{self, Encoding},
     Rope,
 };
-use std::{path::PathBuf, sync::Arc, time::SystemTime};
-use vcs::{ComparisonKind, FileStatus, MAX_REVIEW_BYTES};
+use std::{borrow::Cow, path::PathBuf, sync::Arc, time::SystemTime};
+use vcs::{ComparisonKind, FileStatus, ReviewBase, MAX_REVIEW_BYTES};
 
 use crate::{DocumentId, Editor};
 
@@ -32,36 +32,36 @@ pub enum ReviewComparison {
     #[default]
     Unstaged,
     Buffer,
-    /// HEAD compared with the current editor buffer, including unsaved edits.
-    Head,
-    /// HEAD compared with the saved working file, independent of open buffers.
-    HeadToWorktree,
+    /// The base compared with the current editor buffer, including unsaved edits.
+    Base(ReviewBase),
+    /// The base compared with the saved working file, independent of open buffers.
+    BaseToWorktree(ReviewBase),
 }
 
 impl ReviewComparison {
-    pub fn name(self) -> &'static str {
+    pub fn name(self) -> Cow<'static, str> {
         match self {
-            Self::Historical => "revision",
-            Self::Staged => "staged",
-            Self::Unstaged => "unstaged",
-            Self::Buffer => "buffer",
-            Self::Head | Self::HeadToWorktree => "HEAD",
+            Self::Historical => "revision".into(),
+            Self::Staged => "staged".into(),
+            Self::Unstaged => "unstaged".into(),
+            Self::Buffer => "buffer".into(),
+            Self::Base(base) | Self::BaseToWorktree(base) => base.to_string().into(),
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> Cow<'static, str> {
         match self {
-            Self::Historical => "Historical comparison",
-            Self::Staged => "Staged · HEAD → index",
-            Self::Unstaged => "Unstaged · index → working tree",
-            Self::Buffer => "Unsaved · index → buffer",
-            Self::Head => "Changes · HEAD → buffer",
-            Self::HeadToWorktree => "Changes · HEAD → working tree",
+            Self::Historical => "Historical comparison".into(),
+            Self::Staged => "Staged · HEAD → index".into(),
+            Self::Unstaged => "Unstaged · index → working tree".into(),
+            Self::Buffer => "Unsaved · index → buffer".into(),
+            Self::Base(base) => format!("Changes · {base} → buffer").into(),
+            Self::BaseToWorktree(base) => format!("Changes · {base} → working tree").into(),
         }
     }
 
     fn uses_buffer(self) -> bool {
-        matches!(self, Self::Buffer | Self::Head)
+        matches!(self, Self::Buffer | Self::Base(_))
     }
 }
 
@@ -322,9 +322,9 @@ impl ReviewRequest {
             ReviewComparison::Buffer if self.buffer.is_some() => ComparisonKind::Index,
             ReviewComparison::Buffer => ComparisonKind::Unstaged,
             ReviewComparison::Unstaged => ComparisonKind::Unstaged,
-            ReviewComparison::Head if self.buffer.is_some() => ComparisonKind::Head,
-            ReviewComparison::Head | ReviewComparison::HeadToWorktree => {
-                ComparisonKind::HeadToWorktree
+            ReviewComparison::Base(base) if self.buffer.is_some() => ComparisonKind::Base(base),
+            ReviewComparison::Base(base) | ReviewComparison::BaseToWorktree(base) => {
+                ComparisonKind::BaseToWorktree(base)
             }
         };
         let comparison = if self.fresh_status {
@@ -545,9 +545,11 @@ impl HunkReviewRequest {
                 path: self.path.clone(),
             }),
         };
-        let comparison =
-            self.providers
-                .read_comparison(&status, ComparisonKind::Head, self.trust_full)?;
+        let comparison = self.providers.read_comparison(
+            &status,
+            ComparisonKind::Base(ReviewBase::Head),
+            self.trust_full,
+        )?;
         let source = Arc::new(ReviewSource::new(
             decode(&comparison.before, Some(self.encoding))?,
             self.text.clone(),

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- Review your changes against a branch or commit with `:vcs-diff main`. Pass a branch or commit to `:vcs-changes` or `:vcs-repository-changes` to list every file changed since it meets `HEAD`. [Version control documentation](https://mitos.computer/docs/version-control.html#review-buffers)
+
 ## [0.3.0](https://github.com/mitos-editor/mitos/compare/v0.2.1...v0.3.0) - 2026-12-05
 
 ### Highlights

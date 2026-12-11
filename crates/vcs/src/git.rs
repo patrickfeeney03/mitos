@@ -88,6 +88,22 @@ pub fn for_each_file_status(
     status(
         &open_repo(scope.path(), trust_full)?.to_thread_local(),
         scope,
+        None,
+        f,
+    )
+}
+
+/// List files changed since `base`, one change per file from the base to the working tree.
+pub(crate) fn for_each_file_status_since(
+    scope: &ChangedFileScope,
+    base: ObjectId,
+    trust_full: bool,
+    f: impl Fn(&Path, Result<FileStatus>) -> bool,
+) -> Result<()> {
+    status(
+        &open_repo(scope.path(), trust_full)?.to_thread_local(),
+        scope,
+        Some(base),
         f,
     )
 }
@@ -96,6 +112,7 @@ pub fn for_each_file_status(
 fn status(
     repo: &Repository,
     scope: &ChangedFileScope,
+    base: Option<ObjectId>,
     f: impl Fn(&Path, Result<FileStatus>) -> bool,
 ) -> Result<()> {
     let work_dir = stdx::path::normalize(
@@ -230,6 +247,9 @@ fn status(
             changes.get_mut(&destination).unwrap().staged = source_status.staged;
         }
     }
+    if let Some(base) = base {
+        changes = since_base(repo, base, &work_dir, scope, changes)?;
+    }
     for status in changes.into_values() {
         if !f(&work_dir, Ok(status)) {
             break;
@@ -237,6 +257,95 @@ fn status(
     }
 
     Ok(())
+}
+
+/// Add committed changes since `base` to working-tree statuses, keeping one change per file.
+fn since_base(
+    repo: &Repository,
+    base: ObjectId,
+    work_dir: &Path,
+    scope: &ChangedFileScope,
+    worktree: BTreeMap<PathBuf, FileStatus>,
+) -> Result<BTreeMap<PathBuf, FileStatus>> {
+    let prefix = scope_prefix(work_dir, scope)?.unwrap_or_default();
+    let mut changes: BTreeMap<_, _> = worktree
+        .into_iter()
+        .map(|(path, status)| (path, status.change().clone()))
+        .collect();
+    for file in committed_since(repo, base)? {
+        if !file.path().starts_with(&prefix) {
+            continue;
+        }
+        let path = work_dir.join(file.path());
+        let committed = match (&file.before, &file.after) {
+            (None, _) => FileChange::Added { path: path.clone() },
+            (_, None) => FileChange::Deleted { path: path.clone() },
+            (Some(from), Some(to)) if from != to => FileChange::Renamed {
+                from_path: work_dir.join(from),
+                to_path: path.clone(),
+            },
+            _ => FileChange::Modified { path: path.clone() },
+        };
+        // The working tree has the last word unless the commits tell how the file relates to the base.
+        let change = match (committed, changes.remove(&path)) {
+            (committed, None) => committed,
+            (FileChange::Added { .. }, Some(FileChange::Deleted { .. })) => continue,
+            (
+                FileChange::Deleted { .. },
+                Some(FileChange::Untracked { path } | FileChange::Added { path }),
+            ) => FileChange::Modified { path },
+            (
+                committed @ (FileChange::Added { .. } | FileChange::Renamed { .. }),
+                Some(FileChange::Modified { .. }),
+            ) => committed,
+            (_, Some(current)) => current,
+        };
+        changes.insert(path, change);
+    }
+    Ok(changes
+        .into_iter()
+        .map(|(path, change)| {
+            let status = FileStatus {
+                staged: None,
+                unstaged: Some(change),
+            };
+            (path, status)
+        })
+        .collect())
+}
+
+/// Files changed by the commits from `base` to HEAD, with renames, relative to the worktree.
+fn committed_since(
+    repo: &Repository,
+    base: ObjectId,
+) -> Result<Vec<crate::operations::history::HistoryFile>> {
+    let before = repo.find_commit(base)?.tree()?;
+    let after = repo.find_tree(staged_base_tree(repo)?)?;
+    crate::operations::history::changes::between(&before, &after, || false)
+}
+
+/// The tree a review compares against: HEAD as status sees it, or a pinned commit.
+pub(crate) fn base_tree(repo: &Repository, base: crate::ReviewBase) -> Result<gix::Tree<'_>> {
+    Ok(match base {
+        crate::ReviewBase::Head => repo.find_tree(staged_base_tree(repo)?)?,
+        crate::ReviewBase::Commit(id) => repo.find_commit(id)?.tree()?,
+    })
+}
+
+/// The path a HEAD file had at the base, following renames committed since then.
+pub(crate) fn base_path(
+    repo: &Repository,
+    base: crate::ReviewBase,
+    path: &Path,
+) -> Result<PathBuf> {
+    let crate::ReviewBase::Commit(base) = base else {
+        return Ok(path.to_owned());
+    };
+    Ok(committed_since(repo, base)?
+        .into_iter()
+        .find(|file| file.after.as_deref() == Some(path))
+        .and_then(|file| file.before)
+        .unwrap_or_else(|| path.to_owned()))
 }
 
 pub(crate) fn staged_base_tree(repo: &Repository) -> gix::Result<ObjectId> {
@@ -264,7 +373,8 @@ fn jj_conflict_first_side_tree(repo: &Repository) -> Option<ObjectId> {
     (entry.mode().is_tree() && entry.object_id() == first_side).then_some(first_side)
 }
 
-fn status_patterns(work_dir: &Path, scope: &ChangedFileScope) -> Result<Vec<BString>> {
+/// The scope's directory relative to the worktree, or `None` for the whole repository.
+fn scope_prefix(work_dir: &Path, scope: &ChangedFileScope) -> Result<Option<PathBuf>> {
     match scope {
         ChangedFileScope::Directory(directory) => {
             let directory = gix::path::realpath(directory).context("resolve change scope")?;
@@ -276,20 +386,26 @@ fn status_patterns(work_dir: &Path, scope: &ChangedFileScope) -> Result<Vec<BStr
             let relative = directory
                 .strip_prefix(canonical_work_dir)
                 .context("change scope is outside the repository worktree")?;
-            if relative.as_os_str().is_empty() {
-                Ok(Vec::new())
-            } else {
-                let relative = gix::path::into_bstr(relative)?;
-                let relative = gix::path::to_unix_separators_on_windows(relative);
-                // gix otherwise resolves this repository-relative path from the process CWD,
-                // which may already be inside `directory` and would prefix the scope twice.
-                let mut pattern = BString::from(":(top,literal)");
-                pattern.push_str(relative.as_ref().as_bytes());
-                Ok(vec![pattern])
-            }
+            Ok(Some(relative.to_owned()))
         }
-        ChangedFileScope::Repository(_) => Ok(Vec::new()),
+        ChangedFileScope::Repository(_) => Ok(None),
     }
+}
+
+fn status_patterns(work_dir: &Path, scope: &ChangedFileScope) -> Result<Vec<BString>> {
+    let Some(relative) = scope_prefix(work_dir, scope)? else {
+        return Ok(Vec::new());
+    };
+    if relative.as_os_str().is_empty() {
+        return Ok(Vec::new());
+    }
+    let relative = gix::path::into_bstr(relative)?;
+    let relative = gix::path::to_unix_separators_on_windows(relative);
+    // gix otherwise resolves this repository-relative path from the process CWD,
+    // which may already be inside `directory` and would prefix the scope twice.
+    let mut pattern = BString::from(":(top,literal)");
+    pattern.push_str(relative.as_ref().as_bytes());
+    Ok(vec![pattern])
 }
 
 // Diff-base callers resolve file symlinks; use the same spelling for object and filter lookups.

@@ -3,7 +3,7 @@ use super::*;
 use gix::object::tree::diff::Change;
 use std::ops::ControlFlow;
 
-pub(super) fn between(
+pub(crate) fn between(
     before: &gix::Tree<'_>,
     after: &gix::Tree<'_>,
     canceled: impl Fn() -> bool,

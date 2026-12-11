@@ -6,10 +6,12 @@ use std::{
     process::{Command, Stdio},
 };
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use workspace::{trust::TrustQuery, WorkspaceTrust};
 
-use crate::{Comparison, ComparisonKind, DocumentVcs, RepositoryWatches, MAX_REVIEW_BYTES};
+use crate::{
+    Comparison, ComparisonKind, DocumentVcs, RepositoryWatches, ReviewBase, MAX_REVIEW_BYTES,
+};
 
 fn workspace_root<'a>(path: &'a Path, trust: &WorkspaceTrust) -> Result<&'a Path> {
     let root = path
@@ -107,16 +109,19 @@ pub(super) fn read_comparison(
     kind: ComparisonKind,
     trust: &WorkspaceTrust,
 ) -> Result<Comparison> {
+    let (ComparisonKind::Base(base) | ComparisonKind::BaseToWorktree(base)) = kind else {
+        bail!("Jujutsu comparisons use the working-copy parent");
+    };
     ensure!(
-        matches!(kind, ComparisonKind::Head | ComparisonKind::HeadToWorktree),
-        "Jujutsu comparisons use the working-copy parent"
+        base == ReviewBase::Head,
+        "Jujutsu reviews support only the working-copy parent, not another commit"
     );
     let before = diff_base(path, trust)?;
     ensure!(
         before.len() <= MAX_REVIEW_BYTES,
         "File too large to review (limit 10 MiB)"
     );
-    let after = if kind == ComparisonKind::HeadToWorktree {
+    let after = if matches!(kind, ComparisonKind::BaseToWorktree(_)) {
         match fs::symlink_metadata(path) {
             Ok(metadata) => {
                 ensure!(metadata.is_file(), "Jujutsu review requires a regular file");
@@ -188,7 +193,11 @@ mod tests {
             unstaged: Some(FileChange::Modified { path: path.clone() }),
         };
         let comparison = providers
-            .read_current_comparison(&status, ComparisonKind::HeadToWorktree, false)
+            .read_current_comparison(
+                &status,
+                ComparisonKind::BaseToWorktree(ReviewBase::Head),
+                false,
+            )
             .unwrap();
         assert_eq!(comparison.before, b"parent\n");
         assert_eq!(comparison.after, b"worktree\n");

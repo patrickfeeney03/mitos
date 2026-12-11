@@ -641,7 +641,7 @@ fn render_review_status(context: &mut RenderContext<'_>) {
             " DIFF {}{number} ",
             review
                 .revision_label()
-                .unwrap_or(review.comparison().name())
+                .map_or_else(|| review.comparison().name(), Into::into)
         )
         .into(),
     );
