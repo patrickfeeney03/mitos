@@ -34,6 +34,7 @@ pub mod info;
 pub mod language_servers;
 pub mod quicklist;
 pub mod register;
+pub mod review_notes;
 pub mod save;
 pub mod tree;
 pub mod view;

@@ -126,6 +126,7 @@ pub struct Editor {
     pub(crate) snippets: crate::features::snippets::SnippetStore,
 
     pub quicklist: Quicklist,
+    pub review_notes: crate::review_notes::ReviewNotes,
 
     pub status_msg: Option<(Cow<'static, str>, Severity)>,
     pub autoinfo: Option<Info>,
@@ -266,6 +267,7 @@ impl Editor {
             last_theme: None,
             snippets: crate::features::snippets::SnippetStore::default(),
             quicklist: Quicklist::default(),
+            review_notes: Default::default(),
             registers: Registers::new(crate::clipboard::Clipboard::native(Box::new(
                 arc_swap::access::Map::new(Arc::clone(&config), |config: &Config| {
                     &config.clipboard.provider

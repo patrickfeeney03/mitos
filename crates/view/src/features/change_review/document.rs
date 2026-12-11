@@ -3,7 +3,11 @@
 
 use stdx::rope::RopeExt as _;
 
-use std::{ops::Range, path::Path, sync::Arc};
+use std::{
+    ops::{Range, RangeInclusive},
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use anyhow::{ensure, Result};
 use editor_core::{movement::Direction, Range as SelectionRange, Rope, Selection, Transaction};
@@ -11,7 +15,11 @@ use event::{TaskController, TaskHandle};
 use text_diff::ReviewLine;
 
 use super::{run_review, Review, ReviewLineKind, ReviewRequest, ReviewSnapshot, ReviewSource};
-use crate::{editor::Action, Document, DocumentId, Editor};
+use crate::{
+    editor::Action,
+    review_notes::{NoteSide, ReviewNote},
+    Document, DocumentId, Editor,
+};
 
 pub struct ReviewDocument {
     request: Request,
@@ -125,6 +133,71 @@ impl ReviewDocument {
     /// the worker so rendering never scans source prefixes to translate bytes.
     pub fn changes(&self, document_line: usize) -> Option<&[Range<usize>]> {
         self.changes.get(document_line)?.as_deref()
+    }
+
+    /// The file and version that one side's line numbers count in.
+    fn note_location(&self, before: bool) -> (PathBuf, NoteSide) {
+        match &self.request {
+            Request::Live(request) => {
+                use super::ReviewComparison as C;
+                let side = match (before, request.comparison) {
+                    (true, C::Unstaged | C::Buffer) => NoteSide::Removed("index".into()),
+                    (true, _) => NoteSide::Removed("HEAD".into()),
+                    (false, C::Staged) => NoteSide::Version("index".into()),
+                    (false, _) => NoteSide::Current,
+                };
+                (request.status.path().to_owned(), side)
+            }
+            Request::Historical(request) => {
+                let (path, label) = request.source_metadata(before);
+                let side = if before {
+                    NoteSide::Removed(label)
+                } else if request.compares_buffer() {
+                    NoteSide::Current
+                } else {
+                    NoteSide::Version(label)
+                };
+                (path, side)
+            }
+        }
+    }
+
+    /// The side and source line a row shows: removed rows count in the older
+    /// version, added and unchanged rows in the newer one.
+    fn row_line(row: &ReviewLine) -> Option<(bool, usize)> {
+        match row.kind {
+            ReviewLineKind::Removed => row.before.map(|line| (true, line)),
+            _ => row.after.map(|line| (false, line)),
+        }
+    }
+
+    /// A note on the source lines behind `rows`. Added and unchanged rows note the
+    /// newer side, so removed rows count only when nothing else is selected.
+    pub(crate) fn note(&self, rows: RangeInclusive<usize>) -> Result<ReviewNote> {
+        ensure!(!self.loading, "Wait for the review to finish loading");
+        let source = self
+            .source
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("This review has no source text to note"))?;
+        let lines: Vec<_> = rows
+            .filter_map(|row| Self::row_line(self.review.lines.get(row)?))
+            .collect();
+        let before = lines.iter().all(|&(before, _)| before);
+        let mut lines = lines
+            .into_iter()
+            .filter_map(|(side, line)| (side == before).then_some(line));
+        let first = lines
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("The selection has no source lines to note"))?;
+        let last = lines.next_back().unwrap_or(first);
+        let (path, side) = self.note_location(before);
+        Ok(ReviewNote {
+            path,
+            lines: first + 1..=last + 1,
+            side,
+            quote: crate::review_notes::quote(source.text(before).slice(..), first, last),
+            body: String::new(),
+        })
     }
 }
 
