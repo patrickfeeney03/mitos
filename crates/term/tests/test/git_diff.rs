@@ -951,6 +951,68 @@ async fn history_action_lists_changes_since_the_selected_commit() -> anyhow::Res
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn review_marks_persist_per_comparison_until_the_diff_changes() -> anyhow::Result<()> {
+    let Some(root) = isolation::workspace(
+        "test::git_diff::review_marks_persist_per_comparison_until_the_diff_changes",
+    )?
+    else {
+        return Ok(());
+    };
+    let workspace = root.join("workspace");
+    git(&workspace, &["init"]);
+    git(&workspace, &["config", "core.autocrlf", "false"]);
+    for name in ["first.txt", "second.txt"] {
+        std::fs::write(workspace.join(name), "original\n")?;
+    }
+    git(&workspace, &["add", "."]);
+    git(&workspace, &["commit", "-m", "starting point"]);
+    let base = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&workspace)
+        .args(["rev-parse", "HEAD"])
+        .output()?;
+    assert!(base.status.success());
+    let base = String::from_utf8(base.stdout)?.trim().to_owned();
+    std::fs::write(workspace.join("first.txt"), "committed later\n")?;
+    git(&workspace, &["commit", "-am", "later work"]);
+    std::fs::write(workspace.join("second.txt"), "not committed\n")?;
+    let since = format!(":vcs-changes {base}<ret>");
+
+    let mut app = AppBuilder::new().with_config(test_config()).build()?;
+    keys(&mut app, &since).await?;
+    preview_contains(&mut app, &format!("Changed Since {}", &base[..12])).await?;
+    preview_contains(&mut app, "0/2 reviewed").await?;
+    // Wait for the query to select the file before marking it.
+    keys(&mut app, "first").await?;
+    preview_contains(&mut app, "1/2").await?;
+    keys(&mut app, "<A-v>").await?;
+    preview_contains(&mut app, "1/2 reviewed").await?;
+    preview_contains(&mut app, "✓").await?;
+    keys(&mut app, "<esc>").await?;
+
+    keys(&mut app, &since).await?;
+    preview_contains(&mut app, "1/2 reviewed").await?;
+    keys(&mut app, "<esc>").await?;
+
+    // Uncommitted changes are another comparison, with marks of their own.
+    keys(&mut app, ":vcs-changes<ret>").await?;
+    preview_contains(&mut app, "0/1 reviewed").await?;
+    keys(&mut app, "<A-v>").await?;
+    preview_contains(&mut app, "1/1 reviewed").await?;
+    keys(&mut app, "<A-v>").await?;
+    preview_contains(&mut app, "0/1 reviewed").await?;
+    keys(&mut app, "<esc>").await?;
+
+    std::fs::write(workspace.join("first.txt"), "edited after review\n")?;
+    keys(&mut app, &since).await?;
+    preview_contains(&mut app, "2/2").await?;
+    preview_contains(&mut app, "0/2 reviewed").await?;
+    keys(&mut app, "<esc>").await?;
+    assert!(app.close().await.is_empty());
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn review_highlighting_follows_visible_rows_after_a_large_fold() -> anyhow::Result<()> {
     use stdx::rope::RopeExt as _;
     use tui::style::Color;

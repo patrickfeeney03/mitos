@@ -84,6 +84,7 @@ preview shows a diff so you can review the result.
 | `Alt-o` | Open the selected diff in a review buffer |
 | `Alt-k` / `Alt-j` or `Alt-Up` / `Alt-Down` | Scroll the preview |
 | `Ctrl-t` | Hide or show the preview |
+| `Alt-v` | Mark the selected file as reviewed, or clear its mark |
 
 For deleted files, `Enter` opens a review. `Alt-o` also works when the preview is
 hidden. After opening a file or diff, `Space '` restores the picker.
@@ -95,6 +96,12 @@ compares with the commit where that revision meets `HEAD`, like `git diff main..
 It includes committed, staged, unstaged, and untracked changes in one **change**
 column. The preview, `Enter`, and `Alt-o` show the review against that commit.
 Staged and unstaged versions, and the stage and unstage actions, are not offered.
+
+To work through a large change over several sittings, press `Alt-v` on each file
+you have reviewed. Reviewed files show a ✓, and the title counts them, for example
+`3/12 reviewed`. A mark lasts until the file's diff changes, for example when you
+edit the file. Marks belong to the comparison: the uncommitted list and each
+`:vcs-changes main` list keep their own. Marks last until Mitos exits.
 
 Results refresh as files change, keeping the query and selected file. Remap these
 controls under `[keys.git-picker]`; shared navigation uses `[keys.picker]`.

@@ -310,7 +310,22 @@ pub(super) fn file_help(
             (P::Item(PickerItemAction::Unstage), "unstage"),
             (P::Item(PickerItemAction::Stash), "stash"),
             (P::Item(PickerItemAction::Stashes), "stashes"),
+            (P::Item(PickerItemAction::ToggleReviewed), "mark reviewed"),
             (P::Item(PickerItemAction::Actions), "actions"),
+        ],
+    )
+}
+
+/// Changes since another base have no index layers to stage, only files to check off.
+pub(super) fn review_help(
+    keys: &ui_core::keymap::Keymap<crate::keymap::component::PickerAction>,
+) -> Vec<String> {
+    use crate::keymap::component::PickerAction as P;
+    action_hints(
+        keys,
+        &[
+            (P::Accept, "open"),
+            (P::Item(PickerItemAction::ToggleReviewed), "mark reviewed"),
         ],
     )
 }

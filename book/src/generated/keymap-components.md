@@ -110,6 +110,7 @@
 | `` <C-l> `` | `` toggle_loading `` |
 | `` <C-t> `` | `` toggle_preview `` |
 | `` <A-r> `` | `` toggle_replacement `` |
+| `` <A-v> `` | `` toggle_reviewed `` |
 | `` <A-u> `` | `` unstage `` |
 
 ## Branch picker

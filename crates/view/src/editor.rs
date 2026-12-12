@@ -140,6 +140,8 @@ pub struct Editor {
     pub last_inline_blame_show: Option<editor_config::InlineBlameShow>,
     /// Where the blame gutter was in the layout, restored when toggling it back on.
     pub last_blame_gutter_position: Option<usize>,
+    /// Files checked off in the changes pickers; never written to disk.
+    pub review_marks: crate::features::review_marks::ReviewMarks,
     pub last_cwd: Option<PathBuf>,
     pub dir_stack: VecDeque<PathBuf>,
 
@@ -281,6 +283,7 @@ impl Editor {
             last_motion: None,
             last_inline_blame_show: None,
             last_blame_gutter_position: None,
+            review_marks: Default::default(),
             last_cwd: None,
             config,
             auto_pairs,
