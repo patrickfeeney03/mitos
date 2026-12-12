@@ -1276,7 +1276,8 @@ Review sources cache one comparison and the before/after syntax trees initialize
 by the owning worker with the ordinary language loader and parse budgets.
 `text-diff` reuses those trees for bounded, automatic syntax emphasis, so review
 comparison and highlighting share the same parses. Missing or unusable syntax
-keeps exact textual emphasis without configuration or an engine selector.
+keeps word-level textual emphasis, pairing each hunk's removed and added rows in
+order, without configuration or an engine selector.
 The terminal queries visible source ranges and maps syntax styles onto review
 rows; injected languages and multiline context come from the complete snapshots.
 Highlight scopes resolve against the current theme. Unified rows never become a

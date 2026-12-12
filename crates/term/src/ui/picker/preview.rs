@@ -735,11 +735,11 @@ pub(super) fn render_preview_content(
         annotations: TextAnnotations::default(),
     };
     let mut overlay_highlights = Vec::new();
-    if let Some(highlights) =
+    overlay_highlights.extend(
         crate::ui::change_review::document::highlights(doc.into(), &layout, &cx.editor.theme)
-    {
-        overlay_highlights.push(highlights);
-    }
+            .into_iter()
+            .flatten(),
+    );
     if doc
         .language_config()
         .and_then(|config| config.rainbow_brackets)

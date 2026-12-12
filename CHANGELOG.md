@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- Diffs emphasize the words that changed within a line when source syntax is unavailable, such as in plain text files. Lines that changed almost entirely keep whole-line emphasis. [Reviewing changes](https://mitos.computer/docs/version-control.html#reviewing-changes)
+
 ## [0.3.0](https://github.com/mitos-editor/mitos/compare/v0.2.1...v0.3.0) - 2026-12-05
 
 ### Highlights

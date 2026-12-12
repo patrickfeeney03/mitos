@@ -12,7 +12,7 @@ use std::{sync::Arc, time::Duration};
 use tokio::sync::oneshot;
 use tui::{
     buffer::Buffer,
-    text::{Line, Text},
+    text::{Line, Span, Text},
     widgets::Widget,
 };
 use vcs::operations::{
@@ -167,10 +167,18 @@ impl CommitReviewPreview {
                         ReviewLineKind::Header => ("", theme.get("diff.delta")),
                         ReviewLineKind::Notice => ("", theme.get("ui.text.inactive")),
                     };
-                    lines.push(Line::styled(
-                        format!("{prefix}{}", super::literal(&line.text)),
-                        super::line_style(theme, line.kind).patch(style),
+                    let style = super::line_style(theme, line.kind).patch(style);
+                    let mut spans = vec![Span::raw(prefix)];
+                    spans.extend(super::source_spans(
+                        &line.text,
+                        line.changes.as_deref(),
+                        None,
+                        0,
+                        usize::MAX,
+                        style,
+                        super::word_style(theme, line.kind),
                     ));
+                    lines.push(Line::from(spans).style(style));
                 }
                 lines.push(Line::default());
             }
