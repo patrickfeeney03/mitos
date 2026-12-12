@@ -126,7 +126,7 @@ pub struct Editor {
     pub(crate) snippets: crate::features::snippets::SnippetStore,
 
     pub quicklist: Quicklist,
-    pub review_notes: crate::review_notes::ReviewNotes,
+    pub(crate) review_notes: crate::review_notes::ReviewNotes,
 
     pub status_msg: Option<(Cow<'static, str>, Severity)>,
     pub autoinfo: Option<Info>,
@@ -935,7 +935,9 @@ impl Editor {
     pub fn set_cwd(&mut self, path: &Path) -> std::io::Result<()> {
         self.last_cwd = stdx::env::set_current_working_dir(path)?;
         self.clear_doc_relative_paths();
+        let notes_saved = self.review_notes_saved();
         self.workspace = workspace::ResolvedWorkspace::current();
+        self.load_workspace_review_notes(notes_saved);
         self.file_watcher
             .reload(&self.config().files.watch.clone(), &self.workspace);
         self.refresh_vcs_watches();
