@@ -216,8 +216,10 @@ whitespace remain significant. A `layout only` label means the syntax matched
 while the text's layout changed.
 
 Syntax highlighting uses the original source on each side. Files without usable
-syntax, parse errors, and comparisons beyond the syntax limits keep ordinary
-line emphasis. No setup is required.
+syntax, parse errors, and comparisons beyond the syntax limits compare words
+instead: each removed line is paired with the added line in the same position
+of its hunk, and the words that differ are emphasized. Lines that changed almost
+entirely keep whole-line emphasis. No setup is required.
 
 Comparison does not prove that code behaves the same. Moved blocks still appear
 as removed and added text.

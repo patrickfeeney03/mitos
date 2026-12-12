@@ -150,24 +150,19 @@ impl ReviewView {
                 .source
                 .as_ref()
                 .and_then(|source| document::row_syntax_styles(source, line, theme));
+            // Changed words keep the row's syntax or diff color under the word style.
             spans.extend(source_spans(
                 &line.text,
                 line.changes.as_deref(),
                 syntax.as_deref(),
                 self.horizontal,
                 area.width as usize,
-                if line.changes.is_some() {
+                if syntax.is_some() {
                     theme.get("ui.text")
                 } else {
                     style
                 },
-                if syntax.is_some() {
-                    word_scope(line.kind)
-                        .and_then(|scope| theme.try_get_exact(scope))
-                        .unwrap_or_default()
-                } else {
-                    style.add_modifier(view::graphics::Modifier::BOLD)
-                },
+                word_style(theme, line.kind),
             ));
             let text = Line::from(spans);
             Paragraph::new(text).render(row_area, surface);
@@ -226,6 +221,13 @@ fn word_scope(kind: ReviewLineKind) -> Option<&'static str> {
         ReviewLineKind::Removed => Some("diff.minus.word"),
         _ => None,
     }
+}
+
+/// The theme fills missing word scopes with bold, which stays readable on any colors.
+fn word_style(theme: &theme::Theme, kind: ReviewLineKind) -> view::graphics::Style {
+    word_scope(kind)
+        .and_then(|scope| theme.try_get_exact(scope))
+        .unwrap_or_default()
 }
 
 /// Theme overrides use `diff.plus.line` / `diff.minus.line`. Existing RGB themes

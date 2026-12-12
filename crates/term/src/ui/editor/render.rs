@@ -494,10 +494,11 @@ impl PaneRenderer {
         let theme = &editor.theme;
         let config = editor.config();
         let mut overlays = Vec::new();
-        if let Some(highlights) = crate::ui::change_review::document::highlights(doc, layout, theme)
-        {
-            overlays.push(highlights);
-        }
+        overlays.extend(
+            crate::ui::change_review::document::highlights(doc, layout, theme)
+                .into_iter()
+                .flatten(),
+        );
 
         if doc
             .source()

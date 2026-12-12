@@ -445,6 +445,82 @@ async fn history_diff_word_style_takes_precedence_over_whitespace_style() -> any
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn plain_text_reviews_emphasize_only_the_changed_words() -> anyhow::Result<()> {
+    use tui::style::Color;
+
+    let dir = tempfile::tempdir()?;
+    git(dir.path(), &["init"]);
+    git(dir.path(), &["config", "core.autocrlf", "false"]);
+    let path = dir.path().join("notes.txt");
+    std::fs::write(&path, "the quick brown fox jumps over the dog\n")?;
+    git(dir.path(), &["add", "."]);
+    git(dir.path(), &["commit", "-m", "initial"]);
+    std::fs::write(&path, "the quick red fox jumps over the dog\n")?;
+
+    let mut config = test_config();
+    config.editor.cursor.highlight_line = false;
+    let mut app = AppBuilder::new()
+        .with_config(config)
+        .with_file(&path, None)
+        .build()?;
+    app.editor
+        .set_theme(theme::Theme::from(toml::from_str::<toml::Value>(
+            r##"
+            "ui.text" = "white"
+            "ui.selection" = { bg = "#202020" }
+            "ui.cursor" = { bg = "yellow" }
+            "diff.plus" = "green"
+            "diff.minus" = "red"
+            "diff.plus.word" = { bg = "blue" }
+            "diff.minus.word" = { bg = "magenta" }
+            "diff.plus.line" = { bg = "#103010" }
+            "diff.minus.line" = { bg = "#301010" }
+            "##,
+        )?))?;
+
+    // The first cell of `word` on the row whose diff marker precedes it.
+    let cell = |app: &TestApplication, marker: char, word: &str| {
+        let buffer = app.terminal_backend().buffer();
+        (0..buffer.area.height)
+            .find_map(|y| {
+                let text: String = (0..buffer.area.width)
+                    .map(|x| buffer[(x, y)].symbol())
+                    .collect();
+                let start = text.find(marker)?;
+                let offset = text[start..].find(word)?;
+                let x = text[..start + offset].chars().count() as u16;
+                Some(buffer[(x, y)].clone())
+            })
+            .unwrap_or_else(|| panic!("{word:?} after {marker:?} on screen"))
+    };
+    let assert_words = |app: &TestApplication| {
+        let added = Color::Rgb(16, 48, 16);
+        let removed = Color::Rgb(48, 16, 16);
+        for (marker, word, fg, bg) in [
+            ('+', "red", Color::Green, Color::Blue),
+            ('+', "quick", Color::Green, added),
+            ('−', "brown", Color::Red, Color::Magenta),
+            ('−', "quick", Color::Red, removed),
+        ] {
+            let cell = cell(app, marker, word);
+            assert_eq!((cell.fg, cell.bg), (fg, bg), "{word:?} after {marker:?}");
+        }
+    };
+
+    keys(&mut app, ":vcs-diff<ret>").await?;
+    ready(&mut app).await?;
+    keys(&mut app, "").await?;
+    assert_words(&app);
+
+    keys(&mut app, "<C-o><space>gi").await?;
+    preview_contains(&mut app, "Current change").await?;
+    assert_words(&app);
+    keys(&mut app, "<esc>").await?;
+    assert!(app.close().await.is_empty());
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn review_syntax_uses_each_source_context_and_follows_theme_changes() -> anyhow::Result<()> {
     use tui::style::Color;
     for extension in ["rs", "md"] {

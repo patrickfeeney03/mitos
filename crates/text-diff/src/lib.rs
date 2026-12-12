@@ -4,6 +4,7 @@ mod line_cache;
 mod review;
 mod syntax;
 mod transaction;
+mod words;
 pub use review::{Review, ReviewLine, ReviewLineKind, MAX_REVIEW_BYTES, MAX_REVIEW_LINES};
 
 use editor_core::{Rope, RopeSlice};

@@ -6,6 +6,7 @@ use editor_core::{line_ending::get_line_ending, Rope};
 use stdx::rope::LINE_TYPE;
 
 use crate::syntax::{self, Changes};
+use crate::words;
 use crate::{Hunk, LineDiff};
 use tree_house::tree_sitter::Tree;
 
@@ -289,6 +290,28 @@ impl Review {
         }
     }
 
+    /// Pair the hunk's removed and added rows in order and mark the words that changed.
+    fn mark_words(&mut self, first: usize) {
+        let rows = &mut self.lines[first..];
+        let split = rows
+            .iter()
+            .position(|row| row.kind == ReviewLineKind::Added)
+            .unwrap_or(rows.len());
+        let (removed, added) = rows.split_at_mut(split);
+        let removed = removed
+            .iter_mut()
+            .filter(|row| row.kind == ReviewLineKind::Removed);
+        let added = added
+            .iter_mut()
+            .filter(|row| row.kind == ReviewLineKind::Added);
+        for (old, new) in removed.zip(added) {
+            if let Some(changes) = words::compare(&old.text, &new.text) {
+                old.changes = Some(changes.before);
+                new.changes = Some(changes.after);
+            }
+        }
+    }
+
     fn group(
         &mut self,
         base: &Rope,
@@ -304,6 +327,7 @@ impl Review {
                 before += 1;
                 after += 1;
             }
+            let first = self.lines.len();
             for line in hunk.before.start as usize..hunk.before.end as usize {
                 if self.truncated {
                     return;
@@ -318,6 +342,7 @@ impl Review {
                 self.additions += usize::from(line < line_count(current));
                 self.source(ReviewLineKind::Added, current, None, Some(line));
             }
+            self.mark_words(first);
             before = hunk.before.end as usize;
             after = hunk.after.end as usize;
         }
@@ -349,6 +374,38 @@ fn range_label(range: &Range<usize>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hunks_pair_removed_and_added_rows_in_order_for_word_emphasis() {
+        let review = Review::new(
+            Rope::from("keep\nlet a = 1;\nlet b = 2;\nkeep\n"),
+            Rope::from("keep\nlet a = 10;\nlet b = 2; // note\nentirely new text\nkeep\n"),
+            None,
+        );
+        let marked: Vec<_> = review
+            .lines
+            .iter()
+            .map(|line| {
+                let words = line.changes.as_ref().map(|ranges| {
+                    ranges
+                        .iter()
+                        .map(|range| &line.text[range.clone()])
+                        .collect::<Vec<_>>()
+                });
+                (line.text.as_str(), words)
+            })
+            .collect();
+        assert_eq!(
+            marked[2..7],
+            [
+                ("let a = 1;", Some(vec!["1"])),
+                ("let b = 2;", Some(vec![])),
+                ("let a = 10;", Some(vec!["10"])),
+                ("let b = 2; // note", Some(vec![" // note"])),
+                ("entirely new text", None),
+            ]
+        );
+    }
 
     #[test]
     fn review_preserves_carriage_returns_outside_crlf_endings() {

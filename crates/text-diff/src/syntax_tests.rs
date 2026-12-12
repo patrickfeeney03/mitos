@@ -190,7 +190,16 @@ fn invalid_syntax_cancellation_and_large_inputs_keep_textual_emphasis() {
         .is_none());
     let review = parsed.review(Rope::from("{}"), Rope::from("{]"));
     assert!(review.lines.iter().any(|line| line.text == "{]"));
-    assert!(review.lines.iter().all(|line| line.changes.is_none()));
+    let changes = |review: &crate::Review| {
+        review
+            .lines
+            .iter()
+            .map(|line| line.changes.clone())
+            .collect::<Vec<_>>()
+    };
+    let textual = crate::Review::new(Rope::from("{}"), Rope::from("{]"), None);
+    assert_eq!(changes(&review), changes(&textual));
+    assert!(changes(&textual).contains(&Some(std::iter::once(1..2).collect())));
     assert!(parsed
         .compare(&Rope::from("{}"), &Rope::from("[]"), &|| true)
         .is_none());

@@ -292,9 +292,10 @@ Inline diagnostic text uses `ui.diagnostic.inline.error`, `.warning`, `.info`,
 and `.hint`. Diagnostic underlines in the editing area use `diagnostic.error`,
 `diagnostic.warning`, and related keys.
 
-Changed words in syntax-highlighted diffs keep their syntax colors and are bold
-by default. Use `diff.plus.word` and `diff.minus.word` to override that style.
-Set a background or text modifier to preserve syntax foreground colors.
+Changed words in diffs keep their syntax colors, or the diff color in files
+without syntax, and are bold by default. Use `diff.plus.word` and
+`diff.minus.word` to override that style. Set a background or text modifier to
+preserve those foreground colors.
 
 Automatic symbol references use `ui.highlight.symbol`. Bundled themes can use a
 subdued background from their palette without changing syntax colors. Otherwise,

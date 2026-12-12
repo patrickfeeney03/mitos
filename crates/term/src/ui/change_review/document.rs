@@ -97,14 +97,17 @@ pub(super) fn row_syntax_styles(
     )
 }
 
+/// Rows without syntax colors take their diff color; changed words add the word
+/// style on top, in a second overlay because ranges in one overlay cannot nest.
 pub fn highlights(
     doc: PresentedDocument<'_>,
     layout: &ViewLayout,
     theme: &Theme,
-) -> Option<OverlayHighlights> {
+) -> Option<[OverlayHighlights; 2]> {
     let review = doc.source().review()?;
     let text = doc.text();
-    let mut highlights = Vec::new();
+    let mut lines = Vec::new();
+    let mut words = Vec::new();
     for index in visible_lines(layout) {
         let Some(row) = review.row(index) else {
             continue;
@@ -120,17 +123,8 @@ pub fn highlights(
             ReviewLineKind::Notice => "ui.text.inactive",
             ReviewLineKind::Context => continue,
         };
-        if let Some(ranges) = review.changes(index) {
-            let Some(highlight) =
-                super::word_scope(row.kind).and_then(|scope| theme.find_highlight_exact(scope))
-            else {
-                continue;
-            };
-            for range in ranges {
-                highlights.push((highlight, start + range.start..start + range.end));
-            }
-        } else if !has_syntax && let Some(highlight) = theme.find_highlight(scope) {
-            highlights.push((
+        if !has_syntax && let Some(highlight) = theme.find_highlight(scope) {
+            lines.push((
                 highlight,
                 start
                     ..start
@@ -140,8 +134,21 @@ pub fn highlights(
                             .saturating_sub(1),
             ));
         }
+        if let Some(ranges) = review.changes(index)
+            && let Some(highlight) =
+                super::word_scope(row.kind).and_then(|scope| theme.find_highlight_exact(scope))
+        {
+            words.extend(
+                ranges
+                    .iter()
+                    .map(|range| (highlight, start + range.start..start + range.end)),
+            );
+        }
     }
-    Some(OverlayHighlights::Heterogenous { highlights })
+    Some([
+        OverlayHighlights::Heterogenous { highlights: lines },
+        OverlayHighlights::Heterogenous { highlights: words },
+    ])
 }
 
 /// Include retained closing-line suffixes as well as fold headers.
