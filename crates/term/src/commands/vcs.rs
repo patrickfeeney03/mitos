@@ -11,7 +11,7 @@ use stdx::rope::RopeExt as _;
 use theme::icons::ICONS;
 use theme::Style;
 use tui::{text::Span, widgets::Cell};
-use view::{document::Mode, Editor};
+use view::{document::Mode, features::review_marks::ReviewedFiles, Editor};
 
 #[cfg(all(test, feature = "git"))]
 mod test_support;
@@ -210,8 +210,78 @@ fn repository_scope() -> vcs::ChangedFileScope {
 struct ChangedFileEntry {
     status: FileStatus,
     display_path: String,
+    reviewed: bool,
     #[cfg(feature = "git")]
     repository_root: std::path::PathBuf,
+}
+
+impl ChangedFileEntry {
+    fn new(
+        status: FileStatus,
+        repository_root: &Path,
+        display_root: Option<&Path>,
+        reviewed: &ReviewedFiles,
+    ) -> Self {
+        Self {
+            display_path: display_path(status.change(), display_root.unwrap_or(repository_root)),
+            reviewed: reviewed.contains(&status),
+            #[cfg(feature = "git")]
+            repository_root: repository_root.to_owned(),
+            status,
+        }
+    }
+}
+
+fn git_trusted(editor: &Editor, workspace: &Path) -> bool {
+    editor
+        .workspace_trust
+        .query(workspace, workspace::trust::TrustQuery::Git)
+        .is_trusted()
+}
+
+/// "3/12 reviewed" over every listed file, whatever the query matches.
+fn review_progress(rows: &nucleo::Snapshot<ChangedFileEntry>) -> String {
+    let reviewed = (0..rows.item_count())
+        .filter_map(|index| rows.get_item(index))
+        .filter(|row| row.data.reviewed)
+        .count();
+    format!("{reviewed}/{} reviewed", rows.item_count())
+}
+
+/// Check a file off, or clear its mark; marking reads its diff off the UI thread.
+#[cfg(feature = "git")]
+fn toggle_reviewed(
+    cx: &mut crate::compositor::Context,
+    entry: &ChangedFileEntry,
+    base: ReviewBase,
+    workspace: &Path,
+) {
+    let path = entry.status.path().to_owned();
+    if entry.reviewed {
+        cx.editor.review_marks.unmark(base, &path);
+        return;
+    }
+    let providers = cx.editor.diff_providers.clone();
+    let status = entry.status.clone();
+    let trust_full = git_trusted(cx.editor, workspace);
+    cx.jobs.callback(async move {
+        let fingerprint = tokio::task::spawn_blocking(move || {
+            view::features::review_marks::Fingerprint::read(&providers, &status, base, trust_full)
+        })
+        .await?;
+        Ok(crate::job::Callback::editor(
+            move |editor: &mut Editor| match fingerprint {
+                Ok(fingerprint) => editor.review_marks.mark(base, path, fingerprint),
+                Err(error) => editor.set_error(|| format!("Could not mark as reviewed: {error}")),
+            },
+        ))
+    });
+}
+
+/// Git operations and review marks both change what the rows show.
+#[cfg(feature = "git")]
+fn changes_generation(editor: &Editor) -> u64 {
+    actions::generation(editor).wrapping_add(editor.review_marks.revision())
 }
 
 fn display_path(change: &FileChange, worktree_root: &Path) -> String {
@@ -239,6 +309,7 @@ fn refresh_changed_files(
     base: ReviewBase,
     trust_full: bool,
     display_root: Option<std::path::PathBuf>,
+    reviewed: ReviewedFiles,
     cancel: event::TaskHandle,
 ) -> futures_util::future::BoxFuture<'static, anyhow::Result<Vec<ChangedFileEntry>>> {
     Box::pin(async move {
@@ -248,14 +319,8 @@ fn refresh_changed_files(
                 if cancel.is_canceled() {
                     return false;
                 }
-                tx.send(change.map(|change| ChangedFileEntry {
-                    display_path: display_path(
-                        change.change(),
-                        display_root.as_deref().unwrap_or(root),
-                    ),
-                    #[cfg(feature = "git")]
-                    repository_root: root.to_owned(),
-                    status: change,
+                tx.send(change.map(|status| {
+                    ChangedFileEntry::new(status, root, display_root.as_deref(), &reviewed)
                 }))
                 .is_ok()
             }),
@@ -283,6 +348,7 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope,
         style_conflict: Style,
         style_deleted: Style,
         style_renamed: Style,
+        style_reviewed: Style,
     }
 
     fn change_cell(change: Option<&FileChange>, data: &FileChangeData) -> Cell<'static> {
@@ -348,6 +414,14 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope,
         change_prefix(Some(entry.status.change()), data)
     }
 
+    fn reviewed_column<'a>(entry: &'a ChangedFileEntry, data: &FileChangeData) -> Cell<'a> {
+        if entry.reviewed {
+            Span::styled("✓", data.style_reviewed).into()
+        } else {
+            Cell::default()
+        }
+    }
+
     fn path_column<'a>(entry: &'a ChangedFileEntry, data: &FileChangeData) -> Cell<'a> {
         data.paths
             .stylize(Some(Path::new(&entry.display_path)), None)
@@ -371,14 +445,15 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope,
     let renamed = cx.editor.theme.get("diff.delta.moved");
 
     // Changes since another base are one step from that base, with no index layers.
-    let mut columns = if base == ReviewBase::Head {
-        vec![
+    let mut columns = vec![PickerColumn::new("✓", reviewed_column).without_filtering()];
+    if base == ReviewBase::Head {
+        columns.extend([
             PickerColumn::new("staged", staged_column).with_prefix(staged_prefix),
             PickerColumn::new("unstaged", unstaged_column).with_prefix(unstaged_prefix),
-        ]
+        ]);
     } else {
-        vec![PickerColumn::new("change", change_column).with_prefix(change_prefix_column)]
-    };
+        columns.push(PickerColumn::new("change", change_column).with_prefix(change_prefix_column));
+    }
     let path = columns.len();
     columns.push(PickerColumn::new("path", path_column));
     let title = if base == ReviewBase::Head {
@@ -405,6 +480,7 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope,
             style_conflict: conflict,
             style_deleted: deleted,
             style_renamed: renamed,
+            style_reviewed: added,
         },
         |cx, entry: &ChangedFileEntry, action| {
             let path_to_open = entry.status.path();
@@ -420,6 +496,7 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope,
         },
     )
     .with_title(title)
+    .with_title_status(review_progress)
     .with_preview(|_editor, entry| Some((entry.status.path().into(), None)))
     .with_custom_preview(crate::ui::change_review::ChangeReviewPreview::new(
         workspace_root.clone(),
@@ -430,16 +507,18 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope,
         cx.editor,
         |data| &data.workspace_root,
         |_, editor, data, cancel| {
-            let trust_full = editor
-                .workspace_trust
-                .query(&data.workspace_root, workspace::trust::TrustQuery::Git)
-                .is_trusted();
+            let trust_full = git_trusted(editor, &data.workspace_root);
             refresh_changed_files(
                 editor.diff_providers.clone(),
                 data.scope.clone(),
                 data.base,
                 trust_full,
                 data.display_root.clone(),
+                editor.review_marks.for_comparison(
+                    editor.diff_providers.clone(),
+                    data.base,
+                    trust_full,
+                ),
                 cancel,
             )
         },
@@ -450,37 +529,49 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope,
         },
     )
     .with_item_key(|entry| entry.status.path().to_path_buf());
-    // Stage and unstage act on index layers, which a list against another base does not show.
     #[cfg(feature = "git")]
-    let picker = if base == ReviewBase::Head {
+    let picker = {
+        use crate::{keymap::component::PickerItemAction, ui::picker::PickerCallbackResult};
+        let help: fn(&crate::keymap::component::ComponentKeymaps) -> Vec<String> =
+            if base == ReviewBase::Head {
+                |maps| actions::file_help(&maps.git_picker)
+            } else {
+                |maps| actions::review_help(&maps.git_picker)
+            };
         let action_scope = scope.clone();
         let action_workspace = workspace_root.clone();
         picker
-            .with_help(|maps| actions::file_help(&maps.git_picker))
-            .with_refresh_generation(cx.editor, actions::generation)
-            .with_item_actions(
+            .with_help(help)
+            .with_refresh_generation(cx.editor, changes_generation)
+            .with_item_data_actions(
                 |maps| &maps.git_picker,
-                move |cx, entry, action| {
-                    actions::file_action(
+                move |cx, entry, data, action| match action {
+                    PickerItemAction::ToggleReviewed => {
+                        if let Some(entry) = entry {
+                            toggle_reviewed(cx, entry, data.base, &data.workspace_root);
+                        }
+                        PickerCallbackResult::KeepOpen
+                    }
+                    // Index actions need the layers that only the uncommitted list shows.
+                    _ if data.base != ReviewBase::Head => PickerCallbackResult::KeepOpen,
+                    _ => actions::file_action(
                         cx,
                         entry.map(|entry| &entry.status),
                         entry.map(|entry| entry.repository_root.as_path()),
                         action,
                         &action_scope,
                         &action_workspace,
-                    )
+                    ),
                 },
             )
-    } else {
-        picker.with_refresh_generation(cx.editor, actions::generation)
     };
     let injector = picker.injector();
 
-    let trust_full = cx
-        .editor
-        .workspace_trust
-        .query(&workspace_root, workspace::trust::TrustQuery::Git)
-        .is_trusted();
+    let trust_full = git_trusted(cx.editor, &workspace_root);
+    let reviewed =
+        cx.editor
+            .review_marks
+            .for_comparison(cx.editor.diff_providers.clone(), base, trust_full);
     let status = cx.editor.status_sender().clone();
     let completion = injector.clone();
     let load = cx.editor.diff_providers.clone().for_each_file_status(
@@ -488,16 +579,13 @@ fn changed_file_picker_for_scope(cx: &mut Context, scope: vcs::ChangedFileScope,
         base,
         trust_full,
         move |worktree_root, change| match change {
-            Ok(change) => injector
-                .push(ChangedFileEntry {
-                    display_path: display_path(
-                        change.change(),
-                        display_root.as_deref().unwrap_or(worktree_root),
-                    ),
-                    #[cfg(feature = "git")]
-                    repository_root: worktree_root.to_owned(),
-                    status: change,
-                })
+            Ok(status) => injector
+                .push(ChangedFileEntry::new(
+                    status,
+                    worktree_root,
+                    display_root.as_deref(),
+                    &reviewed,
+                ))
                 .is_ok(),
             Err(err) => {
                 injector.fail();
@@ -943,6 +1031,14 @@ pub(super) mod typed {
 mod file_refresh_tests {
     use super::*;
 
+    fn no_marks() -> ReviewedFiles {
+        view::features::review_marks::ReviewMarks::default().for_comparison(
+            vcs::DiffProviderRegistry::default(),
+            ReviewBase::Head,
+            false,
+        )
+    }
+
     #[tokio::test]
     async fn refreshed_status_follows_worktree_and_index_changes() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
@@ -972,6 +1068,7 @@ mod file_refresh_tests {
             ReviewBase::Head,
             false,
             None,
+            no_marks(),
             task.restart(),
         )
         .await?;
@@ -986,6 +1083,7 @@ mod file_refresh_tests {
             ReviewBase::Head,
             false,
             None,
+            no_marks(),
             task.restart(),
         )
         .await?;
@@ -1001,6 +1099,7 @@ mod file_refresh_tests {
             ReviewBase::Head,
             false,
             None,
+            no_marks(),
             task.restart()
         )
         .await?

@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 - Review your changes against a branch or commit with `:vcs-diff main`. Pass a branch or commit to `:vcs-changes` or `:vcs-repository-changes` to list every file changed since it meets `HEAD`, or choose **Review changes since this commit** from `Alt-a` in the history pickers. [Version control documentation](https://mitos.computer/docs/version-control.html#review-buffers)
+- Check off files as reviewed with `Alt-v` in the changed-file pickers, with or without a revision. The title counts reviewed files, and a mark clears itself when that file's diff changes. [Version control documentation](https://mitos.computer/docs/version-control.html#changed-files)
 
 ## [0.3.0](https://github.com/mitos-editor/mitos/compare/v0.2.1...v0.3.0) - 2026-12-05
 

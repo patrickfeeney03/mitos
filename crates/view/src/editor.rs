@@ -137,6 +137,8 @@ pub struct Editor {
     last_motion: Option<Motion>,
     /// Most recent visible inline blame mode, restored when toggling it back on.
     pub last_inline_blame_show: Option<editor_config::InlineBlameShow>,
+    /// Files checked off in the changes pickers; never written to disk.
+    pub review_marks: crate::features::review_marks::ReviewMarks,
     pub last_cwd: Option<PathBuf>,
     pub dir_stack: VecDeque<PathBuf>,
 
@@ -276,6 +278,7 @@ impl Editor {
             idle_timer: Box::pin(sleep(conf.idle_timeout)),
             last_motion: None,
             last_inline_blame_show: None,
+            review_marks: Default::default(),
             last_cwd: None,
             config,
             auto_pairs,

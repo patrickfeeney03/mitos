@@ -344,6 +344,7 @@ pub struct Picker<T: 'static + Send + Sync, D: 'static> {
     query_updates: Option<updates::QueryUpdates<D>>,
     query_options: query_options::QueryOptionsState<T, D>,
     title: Option<Line<'static>>,
+    title_status: Option<fn(&nucleo::Snapshot<T>) -> String>,
 }
 
 /// A closed or dropped picker must not keep waking its frontend.
@@ -485,6 +486,7 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
             query_updates: None,
             query_options: query_options::QueryOptionsState::default(),
             title: None,
+            title_status: None,
             matching: true,
             search_started: None,
         }
@@ -577,6 +579,20 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
     pub fn with_title(mut self, title: impl Into<Line<'static>>) -> Self {
         self.title = Some(title.into());
         self
+    }
+
+    /// Follow the title with a summary of every row, such as how many are marked.
+    pub(crate) fn with_title_status(mut self, status: fn(&nucleo::Snapshot<T>) -> String) -> Self {
+        self.title_status = Some(status);
+        self
+    }
+
+    fn title(&self) -> Option<Line<'static>> {
+        let mut title = self.title.clone()?;
+        if let Some(status) = self.title_status {
+            title.push_span(format!(" · {}", status(self.results.matcher.snapshot())));
+        }
+        Some(title)
     }
 
     pub fn with_preview(
@@ -1076,7 +1092,7 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
                 .borders(tui::widgets::Borders::RIGHT)
                 .border_set(tui::symbols::border::PLAIN)
                 .border_style(theme.get("ui.window"))
-                .title(self.title.clone().unwrap_or_default())
+                .title(self.title().unwrap_or_default())
         } else {
             panel::bordered(theme, border_style)
         }
@@ -1105,14 +1121,14 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
         cx.clear_area(surface, area, background);
 
         let mut block = self.frame(&cx.editor.theme, cx.editor.config().border_style);
-        if let Some(title) = &self.title {
+        if let Some(title) = self.title() {
             let title_style = if self.on_close.is_some() && cx.is_cursor_owner {
                 text_style.add_modifier(Modifier::BOLD)
             } else {
                 text_style
             };
             if self.on_close.is_none() {
-                block = block.title(title.clone());
+                block = block.title(title);
             }
             block = block.title_style(title_style);
         }

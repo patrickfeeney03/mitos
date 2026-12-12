@@ -71,6 +71,7 @@ pub enum PickerItemAction {
     Stage,
     Unstage,
     Stash,
+    ToggleReviewed,
     Actions,
     Stashes,
     ApplyStash,
@@ -163,6 +164,7 @@ impl PickerAction {
                 PickerItemAction::Stage => "Stage",
                 PickerItemAction::Unstage => "Unstage",
                 PickerItemAction::Stash => "Stash",
+                PickerItemAction::ToggleReviewed => "Mark or unmark as reviewed",
                 PickerItemAction::Actions => "Show actions",
                 PickerItemAction::Stashes => "Show stashes",
                 PickerItemAction::ApplyStash => "Apply stash",
@@ -331,6 +333,7 @@ impl ComponentKeymaps {
             ("A-u", PickerAction::Item(I::Unstage)),
             ("A-z", PickerAction::Item(I::Stash)),
             ("A-l", PickerAction::Item(I::Stashes)),
+            ("A-v", PickerAction::Item(I::ToggleReviewed)),
         ]));
         shared
     }
