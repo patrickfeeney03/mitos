@@ -136,7 +136,7 @@ impl ReviewDocument {
     }
 
     /// The file and version that one side's line numbers count in.
-    fn note_location(&self, before: bool) -> (PathBuf, NoteSide) {
+    pub(crate) fn note_location(&self, before: bool) -> (PathBuf, NoteSide) {
         match &self.request {
             Request::Live(request) => {
                 use super::ReviewComparison as C;
@@ -193,7 +193,7 @@ impl ReviewDocument {
         let (path, side) = self.note_location(before);
         Ok(ReviewNote {
             path,
-            lines: first + 1..=last + 1,
+            lines: Some(first + 1..=last + 1),
             side,
             quote: crate::review_notes::quote(source.text(before).slice(..), first, last),
             body: String::new(),

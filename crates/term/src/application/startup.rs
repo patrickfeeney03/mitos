@@ -232,6 +232,7 @@ where
             }
             let history = editor.config().history.clone();
             editor.registers.enable_prompt_history(&state_dir, history);
+            editor.enable_review_notes_autosave();
         }
         let presentation_hooks =
             handlers::bind_editor(&editor, jobs.sender(), compositor.prompt_sessions());

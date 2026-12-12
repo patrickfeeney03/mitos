@@ -1591,6 +1591,13 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
         args: CommandArgs::new(&[], &[completers::none]).raw_after(0),
     },
     TypableCommand {
+        name: "vcs-note-file",
+        aliases: &[],
+        doc: "Write a review note on the whole current file. Without text, edit the note in a prompt. Empty text deletes the note.",
+        action: CommandAction::Committed(super::vcs::notes::typed::note_file),
+        args: CommandArgs::new(&[], &[completers::none]).raw_after(0),
+    },
+    TypableCommand {
         name: "vcs-notes",
         aliases: &[],
         doc: "Browse review notes.",
@@ -1610,6 +1617,20 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
         doc: "Run a shell command with all review notes as Markdown on its input.",
         action: CommandAction::Committed(super::vcs::notes::typed::send),
         args: SHELL_ARGS,
+    },
+    TypableCommand {
+        name: "vcs-notes-write",
+        aliases: &[],
+        doc: "Write all review notes as Markdown to a file. Notes in a Git repository already save on every change.",
+        action: CommandAction::Committed(super::vcs::notes::typed::write),
+        args: CommandArgs::new(&[completers::filename], &[]),
+    },
+    TypableCommand {
+        name: "vcs-notes-read",
+        aliases: &[],
+        doc: "Read review notes from a file, by default the repository's saved notes, replacing notes on the same lines.",
+        action: CommandAction::Committed(super::vcs::notes::typed::read),
+        args: CommandArgs::new(&[], &[completers::filename]),
     },
     TypableCommand {
         name: "vcs-notes-clear",

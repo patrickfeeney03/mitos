@@ -201,7 +201,7 @@ as removed and added text.
 ### Review notes
 
 Review notes collect your comments on code, for example code that a coding
-agent wrote, and hand them all off as one text. Notes last until you quit Mitos.
+agent wrote, and hand them all off as one text.
 
 1. Select lines in a file or a review buffer.
 2. Press `Space g n` and type the note.
@@ -211,6 +211,7 @@ agent wrote, and hand them all off as one text. Notes last until you quit Mitos.
 
 A pencil in the gutter marks lines that have a note. Press `Space g n` on the
 same lines to edit their note. Clear the text to delete the note.
+`:vcs-note-file` writes a note on the whole current file.
 
 In a review buffer, added and unchanged rows note the lines of the newer
 version. Removed rows note the lines of the older version, such as `HEAD`, when
@@ -219,35 +220,60 @@ the selection has only removed rows. Hunk headers have no source lines.
 | Key or command | Action |
 | --- | --- |
 | `Space g n`, `:vcs-note [text]` | Write or edit the note on the selected lines |
+| `:vcs-note-file [text]` | Write or edit the note on the whole current file |
 | `Space g N`, `:vcs-notes` | Browse notes. `Enter` opens the noted lines, and `Ctrl-x` deletes a note |
 | `:vcs-notes-yank` | Copy all notes to the clipboard |
 | `:vcs-notes-send <command>` | Run a shell command with all notes on its standard input |
+| `:vcs-notes-write <path>` | Write all notes to a file |
+| `:vcs-notes-read [path]` | Read notes from a file, by default the repository's notes file |
 | `:vcs-notes-clear` | Delete all notes |
 
 `:vcs-notes-send` reports the command's error output when the command fails.
-For example, `:vcs-notes-send cat > review.md` saves the notes to a file. A
-command that pastes its input into your agent's terminal sends the notes
+A command that pastes its input into your agent's terminal sends the notes
 straight to the agent.
 
-The notes are Markdown. Each note shows its location, the noted lines when you
-wrote the note, and your text:
+#### Saved notes
+
+In a Git repository, notes save to `mitos/review-notes.md` inside the
+repository's Git directory on every change, so they survive quitting and Git
+never lists the file. Mitos loads that file when it starts, and when `:cd`
+moves to another repository. Point your agent at the file, for example
+`.git/mitos/review-notes.md`, to hand it the review. Clearing the notes leaves
+the file with an empty list. Outside a Git repository, notes last until you
+quit Mitos.
+
+`:vcs-notes-read` merges a file's notes with yours by location: a note in the
+file replaces the note on the same lines, and your other notes stay. Edit a
+note's text in the file, then run `:vcs-notes-read` to load the change. Empty
+text in the file deletes the note. Entries that do not parse are reported and
+skipped.
+
+The notes are Markdown. Each note starts with a `## ` heading that holds its
+path, relative to the repository, and its lines. Line notes then show the noted
+lines when you wrote the note. Your text comes last:
 
 ````markdown
-Review notes (2)
+# Review notes (3)
 
-src/parser.rs:12-13
+## src/parser.rs
+Split the tokenizer into its own module.
+
+## src/parser.rs:12-13
 ```rust
 let value = input.parse().unwrap();
 let total = value * 2;
 ```
 Return the parse error instead of panicking.
 
-src/parser.rs:40 (removed, as of HEAD)
+## src/parser.rs:40 (removed, as of HEAD)
 ```rust
 validate(&input)?;
 ```
 Why is validation gone?
 ````
+
+A line that starts with `## ` starts a new note, so note text must not start a
+line with `## `.
 
 `Ctrl-x` is the quicklist picker's `remove_entry` binding, so remapping it in
 `[keys.quicklist-picker]` changes it in both pickers.

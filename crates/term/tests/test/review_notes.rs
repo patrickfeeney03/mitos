@@ -68,15 +68,15 @@ async fn notes_on_file_lines_are_edited_by_noting_the_same_lines_and_deleted_by_
     keys(&mut app, "ggx<space>gn again<ret>").await?;
     assert_eq!(
         app.editor.review_notes_text(),
-        "Review notes (2)\n\
+        "# Review notes (2)\n\
          \n\
-         src/lib.rs:1\n\
+         ## src/lib.rs:1\n\
          ```rust\n\
          fn one() {}\n\
          ```\n\
          First again\n\
          \n\
-         src/lib.rs:2-3\n\
+         ## src/lib.rs:2-3\n\
          ```rust\n\
          fn two() {}\n\
          fn three() {}\n\
@@ -87,8 +87,8 @@ async fn notes_on_file_lines_are_edited_by_noting_the_same_lines_and_deleted_by_
 
     keys(&mut app, "ggx<space>gn<C-u><ret>").await?;
     status(&mut app, "Removed note").await?;
-    assert_eq!(app.editor.review_notes.notes().len(), 1);
-    assert_eq!(app.editor.review_notes.notes()[0].body, "Edited");
+    assert_eq!(app.editor.review_notes().notes().len(), 1);
+    assert_eq!(app.editor.review_notes().notes()[0].body, "Edited");
 
     keys(&mut app, ":vcs-note Last<ret>ggjj<space>gN<ret>").await?;
     let (view, doc) = current_ref!(app.editor);
@@ -99,8 +99,8 @@ async fn notes_on_file_lines_are_edited_by_noting_the_same_lines_and_deleted_by_
         (0, 0)
     );
     keys(&mut app, "<space>gN<C-x><esc>").await?;
-    assert_eq!(app.editor.review_notes.notes().len(), 1);
-    assert_eq!(app.editor.review_notes.notes()[0].body, "Edited");
+    assert_eq!(app.editor.review_notes().notes().len(), 1);
+    assert_eq!(app.editor.review_notes().notes()[0].body, "Edited");
     assert!(app.close().await.is_empty());
     Ok(())
 }
@@ -173,15 +173,15 @@ async fn notes_in_a_diff_count_removed_rows_in_the_old_version_and_other_rows_in
     status(&mut app, "no source lines").await?;
     assert_eq!(
         app.editor.review_notes_text(),
-        "Review notes (2)\n\
+        "# Review notes (2)\n\
          \n\
-         lib.rs:2\n\
+         ## lib.rs:2\n\
          ```rust\n\
          fn new() {}\n\
          ```\n\
          Both\n\
          \n\
-         lib.rs:2 (removed, as of HEAD)\n\
+         ## lib.rs:2 (removed, as of HEAD)\n\
          ```rust\n\
          fn old() {}\n\
          ```\n\
@@ -214,12 +214,124 @@ async fn sending_notes_pipes_their_text_to_a_shell_command_and_reports_its_error
         std::fs::read_to_string(workspace.join("sent.md"))?,
         app.editor.review_notes_text()
     );
-    assert!(app.editor.review_notes_text().contains("notes.txt:2\n"));
+    assert!(app.editor.review_notes_text().contains("## notes.txt:2\n"));
     keys(&mut app, ":vcs-notes-send echo refused <gt>&2; exit 3<ret>").await?;
     status(&mut app, "Shell command failed: refused").await?;
     keys(&mut app, ":vcs-notes-clear<ret>").await?;
-    assert!(app.editor.review_notes.is_empty());
+    assert!(app.editor.review_notes().is_empty());
     assert!(!workspace.join("empty.md").exists());
+    assert!(app.close().await.is_empty());
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn written_notes_read_back_merged_by_location_and_malformed_entries_are_skipped(
+) -> anyhow::Result<()> {
+    let Some(root) = isolation::workspace("test::review_notes::written_notes_read_back_merged_by_location_and_malformed_entries_are_skipped")? else {
+        return Ok(());
+    };
+    let workspace = root.join("workspace");
+    std::fs::create_dir(workspace.join("src"))?;
+    let path = workspace.join("src/lib.rs");
+    std::fs::write(&path, "fn one() {}\nfn two() {}\nfn three() {}\n")?;
+    let mut app = AppBuilder::new().with_file(&path, None).build()?;
+
+    keys(&mut app, "ggx:vcs-note First<ret>").await?;
+    keys(&mut app, "jxx:vcs-note Second<ret>").await?;
+    keys(&mut app, ":vcs-note-file About the whole file<ret>").await?;
+    let notes = app.editor.review_notes().notes().to_vec();
+    assert_eq!(notes.len(), 3);
+    assert_eq!(notes[0].lines, None);
+
+    keys(&mut app, ":vcs-notes-write review.md<ret>").await?;
+    let file = workspace.join("review.md");
+    status(&mut app, &format!("Wrote 3 notes to {}", file.display())).await?;
+    let text = std::fs::read_to_string(&file)?;
+    assert_eq!(text, app.editor.review_notes_text());
+    assert!(text.contains("\n## src/lib.rs\nAbout the whole file\n"));
+
+    keys(
+        &mut app,
+        ":vcs-notes-clear<ret>:vcs-notes-read review.md<ret>",
+    )
+    .await?;
+    status(&mut app, "Read 3 notes from").await?;
+    assert_eq!(app.editor.review_notes().notes(), notes);
+
+    // A body edited in the file replaces the one in memory; notes only in memory stay.
+    keys(&mut app, "ggjjx:vcs-note Only in memory<ret>").await?;
+    let edited =
+        text.replace("First", "Edited by hand") + "\n## src/lib.rs:9-2\n```rust\n```\nBackwards\n";
+    std::fs::write(&file, edited)?;
+    keys(&mut app, ":vcs-notes-read review.md<ret>").await?;
+    status(&mut app, "skipped line 19: `9-2` is not a line range").await?;
+    let bodies: Vec<_> = app
+        .editor
+        .review_notes()
+        .notes()
+        .iter()
+        .map(|note| note.body.as_str())
+        .collect();
+    assert_eq!(
+        bodies,
+        [
+            "About the whole file",
+            "Edited by hand",
+            "Second",
+            "Only in memory"
+        ]
+    );
+    assert!(app.close().await.is_empty());
+    Ok(())
+}
+
+#[cfg(feature = "git")]
+#[tokio::test(flavor = "multi_thread")]
+async fn notes_save_in_the_git_directory_on_every_change_and_load_after_a_restart(
+) -> anyhow::Result<()> {
+    let Some(root) = isolation::workspace("test::review_notes::notes_save_in_the_git_directory_on_every_change_and_load_after_a_restart")? else {
+        return Ok(());
+    };
+    let workspace = root.join("workspace");
+    git(&workspace, &["init"]);
+    let path = workspace.join("lib.rs");
+    std::fs::write(&path, "fn one() {}\nfn two() {}\n")?;
+    let start = |path: &Path| -> anyhow::Result<TestApplication> {
+        let mut app = AppBuilder::new().with_file(path, None).build()?;
+        app.editor.enable_review_notes_autosave();
+        Ok(app)
+    };
+    let mut app = start(&path)?;
+    let file = app.editor.review_notes_file().unwrap();
+    assert!(file.starts_with(workspace.join(".git")));
+
+    keys(&mut app, "jx:vcs-note Keep me<ret>").await?;
+    status(&mut app, "Added note").await?;
+    let notes = app.editor.review_notes().notes().to_vec();
+    assert_eq!(
+        std::fs::read_to_string(&file)?,
+        app.editor.review_notes_text()
+    );
+    let untracked = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&workspace)
+        .args(["status", "--porcelain", "--untracked-files=all"])
+        .output()?;
+    assert_eq!(String::from_utf8(untracked.stdout)?, "?? lib.rs\n");
+    assert!(app.close().await.is_empty());
+
+    let mut app = start(&path)?;
+    assert_eq!(app.editor.review_notes().notes(), notes);
+    keys(&mut app, "").await?;
+    assert!(screen(&app).contains('✎'));
+    // Clearing leaves an empty list, so the file never holds deleted notes.
+    keys(&mut app, ":vcs-notes-clear<ret>").await?;
+    status(&mut app, "Deleted 1 note").await?;
+    assert_eq!(std::fs::read_to_string(&file)?, "# Review notes (0)\n");
+    assert!(app.close().await.is_empty());
+
+    let mut app = start(&path)?;
+    assert!(app.editor.review_notes().is_empty());
     assert!(app.close().await.is_empty());
     Ok(())
 }
