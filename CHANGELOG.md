@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- Fix Git blame in shallow clones. Lines older than the clone's history are credited to its oldest commit, as `git blame` does.
+
 ## [0.3.0](https://github.com/mitos-editor/mitos/compare/v0.2.1...v0.3.0) - 2026-12-05
 
 ### Highlights
