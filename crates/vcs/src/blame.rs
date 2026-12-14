@@ -28,6 +28,8 @@ struct BlameSource {
     revision: gix::ObjectId,
     trust_full: bool,
     ignored: ignored::IgnoredRevisions,
+    /// Deepening a shallow clone keeps `HEAD` but reveals older authors.
+    shallow: bool,
 }
 
 #[derive(Debug)]
@@ -123,6 +125,7 @@ impl FileBlame {
             revision: head,
             trust_full,
             ignored: ignored::IgnoredRevisions::read(&repo, &workdir)?,
+            shallow: repo.is_shallow()?,
         };
         if let Some(cached) = cached
             && cached.source == source
@@ -133,7 +136,7 @@ impl FileBlame {
         let path = gix::path::to_unix_separators_on_windows(gix::path::into_bstr(
             file.strip_prefix(&workdir)?,
         )?);
-        let entries = if source.ignored.is_empty() {
+        let entries = if source.ignored.is_empty() && !source.shallow {
             repo.blame_file(path.as_ref(), head, Default::default())?
                 .entries
         } else {

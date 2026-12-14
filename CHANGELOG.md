@@ -11,6 +11,7 @@
 - Write review notes on lines in files and diffs with `Space g n`, or on a whole file with `:vcs-note-file`, then copy them all with `:vcs-notes-yank` or pipe them to a shell command with `:vcs-notes-send`, for example to hand a review to a coding agent. In a Git repository, notes save to `mitos/review-notes.md` in the Git directory on every change and load when Mitos starts. `:vcs-notes-read` merges hand edits back and `:vcs-notes-write` copies the notes to another file. [Review notes](https://mitos.computer/docs/version-control.html#review-notes)
 - Diffs emphasize the words that changed within a line when source syntax is unavailable, such as in plain text files. Lines that changed almost entirely keep whole-line emphasis. [Reviewing changes](https://mitos.computer/docs/version-control.html#reviewing-changes)
 - Check off files as reviewed with `Alt-v` in the changed-file pickers, with or without a revision. The title counts reviewed files, and a mark clears itself when that file's diff changes. [Version control documentation](https://mitos.computer/docs/version-control.html#changed-files)
+- Fix Git blame in shallow clones. Lines older than the clone's history are credited to its oldest commit, as `git blame` does.
 
 ## [0.3.0](https://github.com/mitos-editor/mitos/compare/v0.2.1...v0.3.0) - 2026-12-05
 

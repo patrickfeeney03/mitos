@@ -147,6 +147,7 @@ rescript-language-server = { command = "rescript-language-server", args = ["--st
 ripple-lsp = { command = "ripple-language-server", args = ["--stdio"] }
 robotcode = { command = "robotcode", args = ["language-server", "--stdio"] }
 robotframework_ls = { command = "robotframework_ls" }
+roc = { command = "roc", args = ["experimental-lsp"] }
 ron-lsp = { command = "ron-lsp" }
 roslyn-language-server = { command = "roslyn-language-server", args = ["--stdio", "--autoLoadProjects"] }
 ruff = { command = "ruff", args = ["server"] }
@@ -1065,6 +1066,16 @@ indent = { tab-width = 4, unit = "\t" }
 [[grammar]]
 name = "gowork"
 source = { git = "https://github.com/omertuc/tree-sitter-go-work", rev = "949a8a470559543857a62102c84700d291fc984c" }
+
+[[language]]
+name = "gosum"
+scope = "source.gosum"
+injection-regex = "gosum"
+file-types = [{ glob = "go.sum" }, { glob = "go.work.sum" }]
+
+[[grammar]]
+name = "gosum"
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-go-sum", rev = "27816eb6b7315746ae9fcf711e4e1396dc1cf237" }
 
 [[language]]
 name = "go-format-string"
@@ -2684,6 +2695,23 @@ language-servers = [{ alternatives = ["robotcode", "robotframework_ls"] }]
 [[grammar]]
 name = "robot"
 source = { git = "https://github.com/Hubro/tree-sitter-robot", rev = "85c0bf63b7146292404974e6b01d3f5cb2c80708" }
+
+[[language]]
+name = "roc"
+scope = "source.roc"
+injection-regex = "roc"
+file-types = ["roc"]
+shebangs = ["roc"]
+roots = ["main.roc", ".git"]
+# https://www.roc-lang.org/docs/stable/langref/comments-and-docs/
+comment-tokens = ["#", "##"]
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["roc"]
+auto-format = true
+
+[[grammar]]
+name = "roc"
+source = { git = "https://github.com/faldor20/tree-sitter-roc", rev = "19cc6243c82b2f706810ea71fb8d89000b68b335" }
 
 [[language]]
 name = "r"
