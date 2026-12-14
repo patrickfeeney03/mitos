@@ -28,7 +28,6 @@ struct BlameSource {
     revision: gix::ObjectId,
     trust_full: bool,
     ignored: ignored::IgnoredRevisions,
-    /// Deepening a shallow clone keeps `HEAD` but reveals older authors.
     shallow: bool,
 }
 
@@ -167,7 +166,6 @@ impl FileBlame {
                         .as_ref()
                         .and_then(|message| message.body.map(|body| body.to_string())),
                     timestamp: time.map(|time| time.seconds),
-                    heat: 0.0,
                 };
                 let index = commits.len();
                 commits.push(line_blame);
@@ -180,10 +178,6 @@ impl FileBlame {
             });
         }
         ranges.sort_unstable_by_key(|range| range.lines.start);
-        let timestamps: Vec<_> = commits.iter().map(|commit| commit.timestamp).collect();
-        for (commit, heat) in commits.iter_mut().zip(time::file_heat(&timestamps)) {
-            commit.heat = heat;
-        }
         Ok(Arc::new(Self {
             source,
             ranges,
@@ -204,8 +198,6 @@ pub struct LineBlame {
     pub commit_body: Option<String>,
     /// Used to compute `time-ago`
     timestamp: Option<i64>,
-    /// Age within this file, from 0.0 for its oldest commit to 1.0 for its newest.
-    heat: f32,
 }
 
 impl LineBlame {
@@ -229,21 +221,11 @@ impl LineBlame {
         )
     }
 
-    /// How new the commit is compared with the file's other commits, from 0.0
-    /// for the oldest to 1.0 for the newest, on a log scale of days.
-    pub fn heat(&self) -> f32 {
-        self.heat
-    }
-
     /// Format borrowed commit metadata; compute relative time only if requested.
     pub fn parse_format(&self, format: &str) -> String {
         let time_ago = LazyCell::new(|| {
             self.timestamp
                 .map(|seconds| time::format_relative_time(seconds, time::now()))
-        });
-        let age = LazyCell::new(|| {
-            self.timestamp
-                .map(|seconds| time::format_compact_age(seconds, time::now()))
         });
         let mut output = String::with_capacity(format.len());
         let mut literal_start = 0;
@@ -261,8 +243,6 @@ impl LineBlame {
             let variable = &format[start + 1..variable_end];
             let value = if variable == "time-ago" {
                 Some(time_ago.as_deref())
-            } else if variable == "age" {
-                Some(age.as_deref())
             } else {
                 self.get_variable(variable)
             };
