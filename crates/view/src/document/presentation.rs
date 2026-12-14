@@ -19,6 +19,8 @@ pub(crate) struct Presentation {
     lenses: Vec<super::CodeLens>,
     snippet: Option<super::SnippetSession>,
     conflicts: OnceLock<crate::features::conflicts::ConflictPresentation>,
+    /// Maps proposed positions back to the live text.
+    to_live: ChangeSet,
 }
 
 struct ViewPresentation {
@@ -64,6 +66,17 @@ impl<'a> PresentedDocument<'a> {
     }
     pub fn is_live(self) -> bool {
         self.presentation.is_none()
+    }
+    /// The live line a presented line came from, since proposed edits renumber lines.
+    pub fn live_line(self, line: usize) -> usize {
+        let Some(presentation) = self.presentation else {
+            return line;
+        };
+        let start = presentation.buffer.text().line_to_char_idx(line);
+        let live = presentation
+            .to_live
+            .map_pos(start, editor_core::Assoc::Before);
+        self.source.text().char_to_line_idx(live)
     }
     pub fn text(self) -> &'a Rope {
         self.presentation
@@ -311,6 +324,7 @@ impl Document {
             lenses: self.code_lenses().to_vec(),
             snippet: self.snippet.clone(),
             conflicts: Default::default(),
+            to_live: transaction.changes().invert(self.text()),
         };
         let change = presentation
             .buffer
@@ -382,6 +396,30 @@ mod tests {
         atomic::{AtomicUsize, Ordering},
         Arc,
     };
+
+    #[tokio::test]
+    async fn presented_lines_map_back_to_the_live_lines_they_came_from() {
+        let mut doc = Document::from(
+            Rope::from("one\ntwo\nthree\n"),
+            None,
+            Arc::new(arc_swap::ArcSwap::from_pointee(
+                editor_config::Config::default(),
+            )),
+            Arc::new(language::syntax::Loader::default()),
+        );
+        let view = ViewId::default();
+        doc.ensure_view_init(view);
+        let two = doc.text().line_to_char_idx(1);
+        let completion = Transaction::change(
+            doc.text(),
+            [(two, two + 3, Some("TWO\nextra".into()))].into_iter(),
+        );
+        let state = doc.presentation(&completion, view);
+        let presented = PresentedDocument::proposed(&doc, &state);
+        let lines: Vec<_> = (0..4).map(|line| presented.live_line(line)).collect();
+        assert_eq!(lines, [0, 1, 1, 2]);
+        assert_eq!(PresentedDocument::from(&doc).live_line(2), 2);
+    }
 
     #[tokio::test]
     async fn presentation_maps_annotations_without_publishing_or_canceling_live_work() {
