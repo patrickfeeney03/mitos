@@ -23,8 +23,7 @@ const BAR: char = '▎';
 
 pub(super) fn blame<'doc>(doc: PresentedDocument<'doc>, view: &View, theme: &Theme) -> RowFn<'doc> {
     let width = width(GutterType::Blame, view, doc);
-    // Proposed edits renumber lines, so their blame would name the wrong commits.
-    if width == 0 || !doc.is_live() {
+    if width == 0 {
         return Box::new(|_, _, _, _| None);
     }
     let source = doc.source();
@@ -40,14 +39,14 @@ pub(super) fn blame<'doc>(doc: PresentedDocument<'doc>, view: &View, theme: &The
     let text = doc.text();
     let cursor_line =
         text.char_to_line_idx(doc.selection(view.id).primary().cursor(text.slice(..)));
-    let cursor_commit = u32::try_from(cursor_line)
+    let cursor_commit = u32::try_from(doc.live_line(cursor_line))
         .ok()
         .and_then(|line| source.line_blame_details(line).ok());
 
     // Consecutive lines usually share a commit; format each run once.
     let mut formatted: Option<(&'doc vcs::LineBlame, String, String)> = None;
     Box::new(move |line, _selected, first_visual_line, out| {
-        let blame = u32::try_from(line)
+        let blame = u32::try_from(doc.live_line(line))
             .ok()
             .and_then(|line| source.line_blame_details(line).ok())?;
         let accent = heat.style(blame.heat());
