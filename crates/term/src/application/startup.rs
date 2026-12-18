@@ -424,10 +424,19 @@ fn setup_integration_logging() {
 
 #[cfg(test)]
 mod tests {
+    use super::super::TerminalEvent;
     use super::*;
     use editor_core::{Range, Transaction};
     use std::{fs, path::Path};
     use view::{editor::Action, tree::Dimension, view::ViewPosition};
+
+    async fn press(app: &mut TestApplication, keys: &str) -> anyhow::Result<()> {
+        for key in ui_core::input::parse_macro(keys)? {
+            let key = TerminalEvent::Key(tui::backend::native::adapt(key));
+            app.handle_terminal_events(Ok(key)).await;
+        }
+        Ok(())
+    }
 
     fn workspace_app(
         directory: &Path,
@@ -530,6 +539,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn workspace_restores_sidebar_without_taking_focus() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        fs::create_dir(directory.path().join("workspace"))?;
+        let start = |width| workspace_app(directory.path(), width, 24, false);
+        let mut app = start(80)?;
+        press(&mut app, "<C-e>").await?;
+        app.editor.quit();
+        assert!(app.close().await.is_empty());
+
+        let mut app = start(30)?;
+        app.update_components();
+        assert!(!app.interaction.sidebar_visible);
+        app.editor.quit();
+        assert!(app.close().await.is_empty());
+
+        let mut app = start(80)?;
+        app.update_components();
+        assert!(app.interaction.sidebar_visible);
+        press(&mut app, "<C-e>q").await?;
+        assert!(!app.editor.sidebar_open);
+        app.editor.quit();
+        assert!(app.close().await.is_empty());
+
+        let mut app = start(80)?;
+        app.update_components();
+        assert!(!app.interaction.sidebar_visible);
+        assert!(app.close().await.is_empty());
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn quitting_an_empty_session_keeps_the_saved_layout() -> anyhow::Result<()> {
         let directory = tempfile::tempdir()?;
         let root = directory.path().join("workspace");
@@ -552,6 +592,37 @@ mod tests {
         fs::write(&path, "notes\n")?;
         let mut app = start()?;
         assert_eq!(doc!(app.editor).path(), Some(path.as_path()));
+        assert!(app.close().await.is_empty());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn workspace_restores_only_completed_macro_recordings() -> anyhow::Result<()> {
+        let directory = tempfile::tempdir()?;
+        fs::create_dir(directory.path().join("workspace"))?;
+        let start = || workspace_app(directory.path(), 80, 24, false);
+        let mut app = start()?;
+        press(&mut app, r#"Qiabc<esc>Q"aQhQ"bQjQ"cQkQ"dQj"#).await?;
+        app.editor.registers.write('b', vec!["yank".into()])?;
+        app.editor.registers.remove('c');
+        app.editor.quit();
+        assert!(app.close().await.is_empty());
+
+        let mut app = start()?;
+        press(&mut app, "q").await?;
+        assert!(doc!(app.editor).text().to_string().starts_with("abc"));
+        let registers = &mut app.editor.registers;
+        assert_eq!(registers.read('a').unwrap().next().unwrap(), "h");
+        for name in ['b', 'c', 'd'] {
+            assert!(registers.read(name).is_none());
+        }
+        registers.remove('@');
+        registers.remove('a');
+        app.editor.quit();
+        assert!(app.close().await.is_empty());
+
+        let mut app = start()?;
+        assert!(app.editor.registers.recorded_macros().next().is_none());
         assert!(app.close().await.is_empty());
         Ok(())
     }
@@ -653,7 +724,6 @@ mod tests {
         let original_left_width = app.editor.tree.get(left).area.width;
         assert!(original_left_width > 50);
 
-        use super::super::TerminalEvent;
         let events = ui_core::input::parse_macro(":qa<ret>")?
             .into_iter()
             .map(|key| Ok(TerminalEvent::Key(tui::backend::native::adapt(key))));
@@ -733,16 +803,6 @@ mod tests {
     #[tokio::test]
     async fn workspace_restore_keeps_each_panes_jumplist_and_navigation_cursor(
     ) -> anyhow::Result<()> {
-        use super::super::TerminalEvent;
-
-        async fn press(app: &mut TestApplication, keys: &str) -> anyhow::Result<()> {
-            for key in ui_core::input::parse_macro(keys)? {
-                let key = TerminalEvent::Key(tui::backend::native::adapt(key));
-                app.handle_terminal_events(Ok(key)).await;
-            }
-            Ok(())
-        }
-
         fn cursor(editor: &Editor) -> usize {
             let (view, doc) = current_ref!(editor);
             doc.selection(view.id)

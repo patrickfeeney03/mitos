@@ -125,6 +125,8 @@ pub struct Editor {
 
     pub(crate) snippets: crate::features::snippets::SnippetStore,
 
+    /// Stays open when the terminal is temporarily too small to display it.
+    pub sidebar_open: bool,
     pub quicklist: Quicklist,
     pub(crate) review_notes: crate::review_notes::ReviewNotes,
 
@@ -270,6 +272,7 @@ impl Editor {
             theme_loader,
             last_theme: None,
             snippets: crate::features::snippets::SnippetStore::default(),
+            sidebar_open: false,
             quicklist: Quicklist::default(),
             review_notes: Default::default(),
             registers: Registers::new(crate::clipboard::Clipboard::native(Box::new(
