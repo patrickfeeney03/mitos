@@ -23,6 +23,7 @@ Git provides the full set of version-control commands.
 | `Space g S`, `:vcs-stashes` | Browse stashes |
 | `Space g n`, `:vcs-note` | Write a [review note](#review-notes) on the selected lines |
 | `Space g N`, `:vcs-notes` | Browse review notes |
+| `Space g x` | Delete the review notes on the selected lines |
 
 `s` means status, `S` stashes, `f` file history, `l` log, and `n` note.
 
@@ -210,7 +211,8 @@ agent wrote, and hand them all off as one text.
    to a shell command.
 
 A pencil in the gutter marks lines that have a note. Press `Space g n` on the
-same lines to edit their note. Clear the text to delete the note.
+same lines to edit their note. Press `Space g x` with the cursor on any noted
+line to delete its note.
 `:vcs-note-file` writes a note on the whole current file.
 
 In a review buffer, added and unchanged rows note the lines of the newer
@@ -221,6 +223,7 @@ the selection has only removed rows. Hunk headers have no source lines.
 | --- | --- |
 | `Space g n`, `:vcs-note [text]` | Write or edit the note on the selected lines |
 | `:vcs-note-file [text]` | Write or edit the note on the whole current file |
+| `Space g x` | Delete the notes on the selected lines |
 | `Space g N`, `:vcs-notes` | Browse notes. `Enter` opens the noted lines, and `Ctrl-x` deletes a note |
 | `:vcs-notes-yank` | Copy all notes to the clipboard |
 | `:vcs-notes-send <command>` | Run a shell command with all notes on its standard input |

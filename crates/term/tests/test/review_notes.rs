@@ -105,6 +105,38 @@ async fn notes_on_file_lines_are_edited_by_noting_the_same_lines_and_deleted_by_
     Ok(())
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_by_key_removes_every_note_touching_the_selected_lines() -> anyhow::Result<()> {
+    let Some(root) = isolation::workspace(
+        "test::review_notes::deleting_by_key_removes_every_note_touching_the_selected_lines",
+    )?
+    else {
+        return Ok(());
+    };
+    let path = root.join("workspace/notes.txt");
+    std::fs::write(&path, "one\ntwo\nthree\nfour\n")?;
+    let mut app = AppBuilder::new().with_file(&path, None).build()?;
+
+    keys(&mut app, "ggx:vcs-note First<ret>").await?;
+    keys(&mut app, "ggjxx:vcs-note Middle<ret>").await?;
+    keys(&mut app, ":vcs-note-file Whole file<ret>").await?;
+
+    // The cursor is on the last line of the two-line note, with nothing selected.
+    keys(&mut app, "ggjj<space>gx").await?;
+    status(&mut app, "Removed note").await?;
+    keys(&mut app, "<space>gx").await?;
+    status(&mut app, "no review note").await?;
+
+    keys(&mut app, "ggjxx:vcs-note Middle<ret>").await?;
+    keys(&mut app, "%<space>gx").await?;
+    status(&mut app, "Removed 2 notes").await?;
+    let notes = app.editor.review_notes().notes();
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].body, "Whole file");
+    assert!(app.close().await.is_empty());
+    Ok(())
+}
+
 #[cfg(feature = "git")]
 #[tokio::test(flavor = "multi_thread")]
 async fn notes_in_a_diff_count_removed_rows_in_the_old_version_and_other_rows_in_the_file(
@@ -189,6 +221,11 @@ async fn notes_in_a_diff_count_removed_rows_in_the_old_version_and_other_rows_in
     );
     keys(&mut app, "").await?;
     assert_eq!(screen(&app).matches('✎').count(), 2);
+    // Deleting on the added row keeps the note on the removed row of the same line number.
+    keys(&mut app, &format!("{added}gg<space>gx")).await?;
+    status(&mut app, "Removed note").await?;
+    assert_eq!(app.editor.review_notes().notes().len(), 1);
+    assert_eq!(app.editor.review_notes().notes()[0].body, "Why remove it?");
     assert!(app.close().await.is_empty());
     Ok(())
 }

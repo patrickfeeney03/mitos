@@ -65,6 +65,31 @@ fn note_file(cx: &mut Context) {
     prompt(cx, true);
 }
 
+pub(in crate::commands) fn delete(cx: &mut Context) {
+    let target = match cx.editor.review_note(false) {
+        Ok(note) => note,
+        Err(error) => {
+            cx.editor.set_error(|| error.to_string());
+            return;
+        }
+    };
+    let notes = cx.editor.review_notes().notes();
+    if !notes.iter().any(|note| note.overlaps(&target)) {
+        cx.editor
+            .set_error(|| "There is no review note on these lines");
+        return;
+    }
+    let mut removed = 0;
+    let saved = cx
+        .editor
+        .change_review_notes(|notes| removed = notes.remove_overlapping(&target));
+    match saved {
+        Ok(()) if removed == 1 => cx.editor.set_status("Removed note"),
+        Ok(()) => cx.editor.set_status(format!("Removed {removed} notes")),
+        Err(error) => cx.editor.set_error(|| format!("{error:#}")),
+    }
+}
+
 fn open(editor: &mut Editor, note: &ReviewNote, action: Action) {
     let opened = match &note.lines {
         Some(lines) => {
