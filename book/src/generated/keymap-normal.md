@@ -347,6 +347,7 @@
 | `` <space>gS `` | Browse stashes | `` vcs_stash_picker `` |
 | `` <space>gn `` | Write a review note on the selected lines | `` vcs_note `` |
 | `` <space>gN `` | Browse review notes | `` vcs_notes_picker `` |
+| `` <space>gx `` | Delete the review notes on the selected lines | `` vcs_note_delete `` |
 
 #### `` <space>x `` — Debug
 

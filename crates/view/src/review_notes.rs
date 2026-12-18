@@ -47,6 +47,16 @@ impl ReviewNote {
         (&self.path, lines, &self.side)
     }
 
+    /// Whether both notes cover a common line. Whole-file notes cover none.
+    pub fn overlaps(&self, other: &Self) -> bool {
+        let shares_line = self
+            .lines
+            .as_ref()
+            .zip(other.lines.as_ref())
+            .is_some_and(|(a, b)| a.start() <= b.end() && b.start() <= a.end());
+        shares_line && self.path == other.path && self.side == other.side
+    }
+
     /// `path[:lines]`, relative to `root` when inside it, naming the version when it is not the current file.
     pub fn location(&self, root: &Path) -> String {
         let path = self.path.strip_prefix(root).unwrap_or(&self.path);
@@ -209,6 +219,14 @@ impl ReviewNotes {
         if let Ok(index) = self.position(note) {
             self.notes.remove(index);
         }
+    }
+
+    /// Remove the notes that share a line with `target` in the same version of its file.
+    /// Returns how many it removed.
+    pub fn remove_overlapping(&mut self, target: &ReviewNote) -> usize {
+        let count = self.notes.len();
+        self.notes.retain(|note| !note.overlaps(target));
+        count - self.notes.len()
     }
 
     pub fn clear(&mut self) {

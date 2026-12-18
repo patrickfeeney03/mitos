@@ -191,6 +191,7 @@ impl MappableCommand {
         vcs_diff_open_file => super::vcs::diff_open_file, "Open the current file from a diff review",
         vcs_changed_file_picker_in_repository => super::vcs::changed_file_picker_in_repository, "Open changed file picker in repository",
         vcs_note => super::vcs::notes::note, "Write a review note on the selected lines",
+        vcs_note_delete => super::vcs::notes::delete, "Delete the review notes on the selected lines",
         vcs_notes_picker => super::vcs::notes::picker, "Browse review notes",
         select_references_to_symbol_under_cursor => super::lsp::select_references_to_symbol_under_cursor, "Select symbol references",
         workspace_symbol_picker => super::lsp::workspace_symbol_picker, "Open workspace symbol picker",
