@@ -42,7 +42,7 @@ mod viewport;
 use crate::{
     document::{DocumentSavedEventResult, Mode},
     events::DocumentFocusLost,
-    features::diagnostics::LspDiagnostics,
+    features::diagnostics::{FileReports, LspDiagnostics},
     graphics::{CursorKind, Rect},
     handlers::Handlers,
     info::Info,
@@ -109,6 +109,7 @@ pub struct Editor {
     pub registers: Registers,
     pub(crate) language_servers: crate::language_servers::Registry,
     pub(crate) diagnostics: LspDiagnostics,
+    pub(crate) file_reports: FileReports,
     pub(crate) pull_diagnostics: crate::features::diagnostics::pull::PullDiagnosticResults,
     pub diff_providers: DiffProviderRegistry,
 
@@ -124,6 +125,7 @@ pub struct Editor {
     pub theme: Theme,
 
     pub(crate) snippets: crate::features::snippets::SnippetStore,
+    pub(crate) plugins: crate::features::plugins::State,
 
     /// Stays open when the terminal is temporarily too small to display it.
     pub sidebar_open: bool,
@@ -265,6 +267,7 @@ impl Editor {
             theme: theme_loader.default_theme(),
             language_servers,
             diagnostics: LspDiagnostics::new(),
+            file_reports: Default::default(),
             pull_diagnostics: Default::default(),
             diff_providers,
             debugger: crate::debugger::DebuggerState::default(),
@@ -273,6 +276,7 @@ impl Editor {
             last_theme: None,
             snippets: crate::features::snippets::SnippetStore::default(),
             sidebar_open: false,
+            plugins: Default::default(),
             quicklist: Quicklist::default(),
             review_notes: Default::default(),
             registers: Registers::new(crate::clipboard::Clipboard::native(Box::new(
@@ -765,6 +769,7 @@ impl Editor {
     }
 
     pub async fn wait_event(&mut self) -> EditorEvent {
+        self.dispatch_plugin_events();
         if let Some(update) = crate::features::blame::next_update(self) {
             return EditorEvent::BlameDetails(update);
         }
@@ -845,7 +850,11 @@ impl Editor {
             reservation.release();
         }
         self.events()
-            .dispatch(crate::events::DocumentDidSave { write: event })
+            .clone()
+            .dispatch(crate::events::DocumentDidSave {
+                editor: self,
+                write: event,
+            })
             .report_to(self.status_sender());
     }
 
@@ -939,7 +948,8 @@ impl Editor {
         self.last_cwd = stdx::env::set_current_working_dir(path)?;
         self.clear_doc_relative_paths();
         let notes_saved = self.review_notes_saved();
-        self.workspace = workspace::ResolvedWorkspace::current();
+        let was_trusted = self.workspace_plugins_trusted();
+        self.update_plugin_workspace(workspace::ResolvedWorkspace::current(), was_trusted);
         self.load_workspace_review_notes(notes_saved);
         self.file_watcher
             .reload(&self.config().files.watch.clone(), &self.workspace);
